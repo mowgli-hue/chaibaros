@@ -3,6 +3,22 @@
 Back office for The Chai Bar and its franchise network: every store, every channel, one
 database. v1 = people and stock; Phase 2 = orders, menu, Clover feed, public API, reports.
 
+## Phase 4a — Chai Bar Team: the staff app (`/app`)
+
+Every employee gets their own login and ID on their phone. Installable PWA (Add to Home Screen on iPhone, Install on Android) with push notifications; the same endpoints feed the Vlink native app.
+
+| Screen | What it does |
+| --- | --- |
+| Home | Today's shift, one-tap clock in / clock out (break + cash tips), latest announcements, counters for shifts, unread chat, training due |
+| Shifts | Upcoming shifts by day, open shifts to pick up (manager approves), hours and tips this pay period, weekly availability |
+| Chat | Announcements (managers post; "Got it" acknowledgements tracked), one channel per store, Managers channel, direct messages with teammates; pins, photo/link attachments, delete; push on every message |
+| Learn | Training modules by category with lessons (text + YouTube/Drive video), progress bar, multiple-choice quiz with pass mark, retry; hands-on modules are signed off by a manager |
+| Me | ID badge with employee number (TCB-0001…) and QR, stores, start date; notifications + install; name/mobile/emergency contact/language; store PIN; sign out |
+
+Manager side (desktop): **Training** (build modules, lessons, quiz as plain text, assign with due date + push, completion matrix with sign-off), **Team IDs** (employee numbers, app installed?, PIN set?, printable badge sheet), and the same chat at `/app/chat`. Standard channels are created automatically for every franchisee and store.
+
+Vlink endpoints: `GET /api/v1/staff/chat`, `GET|POST /api/v1/staff/chat/:id`, `GET /api/v1/staff/training`, `POST /api/v1/staff/training/:id`.
+
 ## Phase 3 (loyalty, daily close, staff API)
 
 | Area | What works |
@@ -105,4 +121,4 @@ drizzle/                SQL migrations
 
 ## Roadmap (same database)
 
-Phase 2 ✅ order hub + menu + Clover feed + API → Phase 3 ✅ loyalty + promos + daily close + journal + staff API → Phase 4 marketing engine (WhatsApp/SMS, segments, automations) → Phase 5 counter POS + Stripe Terminal + direct delivery-app APIs → Phase 6 multi-tenant billing for the franchise network. See the spec doc "Chai Bar OS — Custom Restaurant CRM & Operations Platform Spec".
+Phase 2 ✅ order hub + menu + Clover feed + API → Phase 3 ✅ loyalty + promos + daily close + journal + staff API → Phase 4a ✅ staff app (clock, shifts, chat, training, IDs) → Phase 4 marketing engine (WhatsApp/SMS, segments, automations) → Phase 5 counter POS + Stripe Terminal + direct delivery-app APIs → Phase 6 multi-tenant billing for the franchise network. See the spec doc "Chai Bar OS — Custom Restaurant CRM & Operations Platform Spec".

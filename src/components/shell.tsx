@@ -11,6 +11,9 @@ const nav = [
   { href: "/schedule", label: "Schedule", min: "shift_lead" },
   { href: "/menu", label: "Menu", min: "shift_lead" },
   { href: "/staff", label: "Staff", min: "manager" },
+  { href: "/team", label: "Team IDs", min: "manager" },
+  { href: "/training", label: "Training", min: "manager" },
+  { href: "/app/chat", label: "Chat", min: "staff" },
   { href: "/close", label: "Daily close", min: "shift_lead" },
   { href: "/timesheets", label: "Timesheets", min: "manager" },
   { href: "/loyalty", label: "Loyalty", min: "owner" },
@@ -39,7 +42,7 @@ export function Shell({ viewer, locationId, children }: { viewer: Viewer; locati
           <Link href="/dashboard" className="font-bold text-[var(--chai)] whitespace-nowrap">{env.appName}</Link>
           <nav className="flex flex-wrap gap-0.5">
             {nav.filter((n) => best >= rank[n.min]).map((n) => (
-              <Link key={n.href} href={`${n.href}${n.href === "/brand" || n.href === "/locations" ? "" : q}`} className="px-3 py-1.5 rounded-lg text-sm hover:bg-[#f3eee6] whitespace-nowrap">
+              <Link key={n.href} href={`${n.href}${n.href === "/brand" || n.href === "/locations" || n.href.startsWith("/app") ? "" : q}`} className="px-3 py-1.5 rounded-lg text-sm hover:bg-[#f3eee6] whitespace-nowrap">
                 {n.label}
               </Link>
             ))}

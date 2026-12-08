@@ -8,6 +8,7 @@ import { auditLog, invites, locations, organizations, brands } from "@/db/schema
 import { assertFranchisor, assertOrgOwner, requireViewer } from "@/lib/access";
 import { env } from "@/lib/env";
 import { sendMail, layout, button } from "@/lib/mail";
+import { ensureStandardChannels } from "@/lib/chat";
 
 export async function updateBrand(formData: FormData) {
   const viewer = await requireViewer();
@@ -84,6 +85,8 @@ export async function addFranchisee(formData: FormData) {
     });
     return org.id;
   });
+  const newLocs = await db.select().from(locations).where(eq(locations.organizationId, orgId));
+  await ensureStandardChannels(brandId, orgId, newLocs, viewer.id);
 
   const url = `${env.appUrl}/invite/${token}`;
   await sendMail({
@@ -112,7 +115,8 @@ export async function createLocation(formData: FormData) {
   assertOrgOwner(viewer, organizationId);
   const [org] = await db.select().from(organizations).where(eq(organizations.id, organizationId));
   const data = locationSchema.parse(Object.fromEntries(formData));
-  await db.insert(locations).values({ ...data, labourTargetPct: data.labourTargetPct.toFixed(2), brandId: org.brandId, organizationId });
+  const [created] = await db.insert(locations).values({ ...data, labourTargetPct: data.labourTargetPct.toFixed(2), brandId: org.brandId, organizationId }).returning();
+  await ensureStandardChannels(org.brandId, organizationId, [created], viewer.id);
   revalidatePath("/locations");
   revalidatePath("/dashboard");
 }

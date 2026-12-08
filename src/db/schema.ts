@@ -236,6 +236,10 @@ export const employeeProfiles = pgTable("employee_profiles", {
   organizationId: text("organization_id")
     .notNull()
     .references(() => organizations.id, { onDelete: "cascade" }),
+  /** Human employee number shown on the ID badge, e.g. CB-0042 (assigned on invite acceptance). */
+  employeeNumber: text("employee_number"),
+  position: text("position"), // Barista, Kitchen, Shift Lead, Manager
+  avatarUrl: text("avatar_url"),
   hourlyRateCents: integer("hourly_rate_cents"),
   startDate: timestamp("start_date", { withTimezone: true }),
   endDate: timestamp("end_date", { withTimezone: true }),
@@ -1127,3 +1131,239 @@ export const staffTokensRelations = relations(staffTokens, ({ one }) => ({
 export type LoyaltyProgram = typeof loyaltyPrograms.$inferSelect;
 export type Promotion = typeof promotions.$inferSelect;
 export type DailyClose = typeof dailyCloses.$inferSelect;
+
+// ===========================================================================
+// PHASE 4a — Staff app: team chat, training, employee IDs, push
+// ===========================================================================
+
+export const channelKindEnum = pgEnum("channel_kind", [
+  "announcements", // brand- or org-wide, managers post, everyone reads
+  "store", // one per location, everyone at the store posts
+  "managers", // managers/owners across the org
+  "direct", // 1:1
+]);
+
+export const chatChannels = pgTable(
+  "chat_channels",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    kind: channelKindEnum("kind").notNull(),
+    name: text("name").notNull(),
+    brandId: text("brand_id").references(() => brands.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
+    locationId: text("location_id").references(() => locations.id, { onDelete: "cascade" }),
+    /** Only managers can post (announcements). */
+    postMinRole: roleEnum("post_min_role").notNull().default("staff"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    archived: boolean("archived").notNull().default(false),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("chat_channels_location_idx").on(t.locationId), index("chat_channels_org_idx").on(t.organizationId)],
+);
+
+/** Direct-message membership; group channels derive membership from roles/locations. */
+export const chatMembers = pgTable(
+  "chat_members",
+  {
+    channelId: text("channel_id")
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    muted: boolean("muted").notNull().default(false),
+    lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.userId] })],
+);
+
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    channelId: text("channel_id")
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: "cascade" }),
+    authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    /** [{url, name, type}] — images/PDFs uploaded to S3 or pasted links */
+    attachments: jsonb("attachments").$type<Array<{ url: string; name: string; type: string }>>().notNull().default([]),
+    /** For polls / acknowledgements: { kind: "ack", acked: [userId] } */
+    meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+    pinned: boolean("pinned").notNull().default(false),
+    requiresAck: boolean("requires_ack").notNull().default(false),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("chat_messages_channel_time_idx").on(t.channelId, t.createdAt)],
+);
+
+export const chatAcks = pgTable(
+  "chat_acks",
+  {
+    messageId: text("message_id")
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    ackedAt: timestamp("acked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.userId] })],
+);
+
+// ---------------------------------------------------------------------------
+// Training
+// ---------------------------------------------------------------------------
+
+export const trainingModules = pgTable(
+  "training_modules",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    brandId: text("brand_id")
+      .notNull()
+      .references(() => brands.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    category: text("category").notNull().default("Onboarding"), // Onboarding | Chai | Food safety | Service | POS
+    /** Roles that must complete it: [] = everyone */
+    requiredForRoles: jsonb("required_for_roles").$type<string[]>().notNull().default([]),
+    requiredBeforeFirstShift: boolean("required_before_first_shift").notNull().default(false),
+    passScore: integer("pass_score").notNull().default(80), // %
+    estimatedMinutes: integer("estimated_minutes").notNull().default(10),
+    sortOrder: integer("sort_order").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("training_modules_brand_idx").on(t.brandId)],
+);
+
+export const trainingLessons = pgTable(
+  "training_lessons",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    moduleId: text("module_id")
+      .notNull()
+      .references(() => trainingModules.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    /** Markdown body; may embed a video URL (YouTube/Drive/S3). */
+    body: text("body").notNull().default(""),
+    videoUrl: text("video_url"),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("training_lessons_module_idx").on(t.moduleId)],
+);
+
+export const trainingQuestions = pgTable(
+  "training_questions",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    moduleId: text("module_id")
+      .notNull()
+      .references(() => trainingModules.id, { onDelete: "cascade" }),
+    prompt: text("prompt").notNull(),
+    options: jsonb("options").$type<string[]>().notNull().default([]),
+    correctIndex: integer("correct_index").notNull().default(0),
+    explanation: text("explanation"),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("training_questions_module_idx").on(t.moduleId)],
+);
+
+export const trainingProgress = pgTable(
+  "training_progress",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    moduleId: text("module_id")
+      .notNull()
+      .references(() => trainingModules.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("not_started"), // not_started | in_progress | passed | failed
+    lessonsDone: jsonb("lessons_done").$type<string[]>().notNull().default([]),
+    bestScore: integer("best_score"),
+    attempts: integer("attempts").notNull().default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    /** Manager sign-off for hands-on skills (e.g. chai pull) */
+    signedOffBy: text("signed_off_by").references(() => users.id, { onDelete: "set null" }),
+    signedOffAt: timestamp("signed_off_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.moduleId] })],
+);
+
+/** Explicit assignment with a due date (beyond role-based requirement). */
+export const trainingAssignments = pgTable(
+  "training_assignments",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    moduleId: text("module_id")
+      .notNull()
+      .references(() => trainingModules.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    assignedBy: text("assigned_by").references(() => users.id, { onDelete: "set null" }),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("training_assignments_unique").on(t.moduleId, t.userId)],
+);
+
+// ---------------------------------------------------------------------------
+// Push notifications (Web Push for the PWA; Expo tokens for Vlink later)
+// ---------------------------------------------------------------------------
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("webpush"), // webpush | expo
+    endpoint: text("endpoint").notNull().unique(),
+    keys: jsonb("keys").$type<{ p256dh?: string; auth?: string }>().notNull().default({}),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
+);
+
+export const chatChannelsRelations = relations(chatChannels, ({ many, one }) => ({
+  messages: many(chatMessages),
+  members: many(chatMembers),
+  location: one(locations, { fields: [chatChannels.locationId], references: [locations.id] }),
+}));
+export const chatMessagesRelations = relations(chatMessages, ({ one, many }) => ({
+  channel: one(chatChannels, { fields: [chatMessages.channelId], references: [chatChannels.id] }),
+  author: one(users, { fields: [chatMessages.authorId], references: [users.id] }),
+  acks: many(chatAcks),
+}));
+export const chatAcksRelations = relations(chatAcks, ({ one }) => ({
+  message: one(chatMessages, { fields: [chatAcks.messageId], references: [chatMessages.id] }),
+  user: one(users, { fields: [chatAcks.userId], references: [users.id] }),
+}));
+export const trainingModulesRelations = relations(trainingModules, ({ many }) => ({
+  lessons: many(trainingLessons),
+  questions: many(trainingQuestions),
+  progress: many(trainingProgress),
+}));
+export const trainingLessonsRelations = relations(trainingLessons, ({ one }) => ({
+  module: one(trainingModules, { fields: [trainingLessons.moduleId], references: [trainingModules.id] }),
+}));
+export const trainingQuestionsRelations = relations(trainingQuestions, ({ one }) => ({
+  module: one(trainingModules, { fields: [trainingQuestions.moduleId], references: [trainingModules.id] }),
+}));
+export const trainingProgressRelations = relations(trainingProgress, ({ one }) => ({
+  module: one(trainingModules, { fields: [trainingProgress.moduleId], references: [trainingModules.id] }),
+  user: one(users, { fields: [trainingProgress.userId], references: [users.id] }),
+}));
+
+export type ChatChannel = typeof chatChannels.$inferSelect;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type TrainingModule = typeof trainingModules.$inferSelect;

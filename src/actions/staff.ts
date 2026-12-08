@@ -11,6 +11,7 @@ import { auditLog, employeeProfiles, invites, locations, memberships, users } fr
 import { assertManage, requireViewer } from "@/lib/access";
 import { env } from "@/lib/env";
 import { sendMail, layout, button } from "@/lib/mail";
+import { assignEmployeeNumber } from "@/lib/employee";
 
 const inviteSchema = z.object({
   email: z.string().email(),
@@ -94,7 +95,8 @@ export async function acceptInvite(token: string) {
     }
     await tx.update(invites).set({ acceptedAt: new Date() }).where(eq(invites.id, invite.id));
   });
-  redirect("/me");
+  if (invite.organizationId) await assignEmployeeNumber(userId, invite.organizationId);
+  redirect("/app");
 }
 
 export async function updateMember(formData: FormData) {

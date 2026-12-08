@@ -240,6 +240,50 @@ async function main() {
     }
   }
   console.log(`Seeded ${n} orders across ${open.length} open stores.`);
+
+  // ----- Staff app: channels, employee numbers, training -----
+  const { ensureStandardChannels } = await import("../src/lib/chat");
+  const { assignEmployeeNumber } = await import("../src/lib/employee");
+  await ensureStandardChannels(brandRow.id, org.id, [kg], owner.id);
+  await ensureStandardChannels(brandRow.id, org2.id, [delta, kc, wr], owner.id);
+  for (const u of [manager, ...staff]) await assignEmployeeNumber(u.id, u.id === manager.id || u.id === staff[0].id ? org.id : org2.id);
+  const ann = await db.query.chatChannels.findFirst({ where: (c, { and, eq }) => and(eq(c.kind, "announcements"), eq(c.organizationId, org.id)) });
+  const storeCh = await db.query.chatChannels.findFirst({ where: (c, { and, eq }) => and(eq(c.kind, "store"), eq(c.locationId, kg.id)) });
+  if (ann) await db.insert(s.chatMessages).values([
+    { channelId: ann.id, authorId: manager.id, body: "Welcome to the Chai Bar Team app! Shifts, clock-in, chat and training all live here now. Please set your PIN under Me.", pinned: true },
+    { channelId: ann.id, authorId: manager.id, body: "New rule from Fraser Health visit: sanitizer buckets changed every 2 hours, log it on the sheet by the sink. Tap Got it when you've read this.", requiresAck: true },
+  ]);
+  if (storeCh) await db.insert(s.chatMessages).values([
+    { channelId: storeCh.id, authorId: staff[0].id, body: "Oat milk is low — 2 cartons left, can someone grab from Costco today?" },
+    { channelId: storeCh.id, authorId: manager.id, body: "On it, picking up at 3." },
+  ]);
+  const [mod1] = await db.insert(s.trainingModules).values({ brandId: brandRow.id, title: "Welcome to The Chai Bar", description: "Who we are, how a shift runs, and the three rules that never change.", category: "Onboarding", requiredForRoles: [], requiredBeforeFirstShift: true, passScore: 80, estimatedMinutes: 10, sortOrder: 0, createdBy: owner.id }).returning();
+  await db.insert(s.trainingLessons).values([
+    { moduleId: mod1.id, title: "Our story & standards", sortOrder: 0, body: "The Chai Bar started on King George Blvd with one idea: real chai, brewed fresh, served like it is at home.\n\nThree rules that never change:\n1. Chai is brewed to order — never held in a pot longer than 20 minutes.\n2. Greet within 10 seconds, even if you're busy.\n3. Clean as you go — the bar is wiped between every order." },
+    { moduleId: mod1.id, title: "A shift from open to close", sortOrder: 1, body: "OPEN: clock in on the iPad with your PIN, open the drawer with the float, check the fridge temps and log them.\n\nDURING: watch the order board — accept App Thru orders within 1 minute, start, mark ready. Sold-out? Toggle it in the app so customers see it.\n\nCLOSE: count the drawer, declare tips, clock out. Manager locks the day." },
+    { moduleId: mod1.id, title: "Using the Team app", sortOrder: 2, body: "Shifts: see yours, pick up open ones.\nChat: store channel for day-to-day, Announcements from managers — tap Got it when asked.\nLearn: required modules before your first shift.\nMe: your ID badge and PIN." },
+  ]);
+  await db.insert(s.trainingQuestions).values([
+    { moduleId: mod1.id, prompt: "How long can brewed chai be held before it must be remade?", options: ["10 minutes", "20 minutes", "1 hour", "Until it runs out"], correctIndex: 1, sortOrder: 0, explanation: "20 minutes — fresh chai is the whole point." },
+    { moduleId: mod1.id, prompt: "An App Thru order comes in while you're serving. You should…", options: ["Finish the line first", "Accept it within a minute, then keep serving", "Ignore until the line is clear"], correctIndex: 1, sortOrder: 1 },
+    { moduleId: mod1.id, prompt: "Where do you set your store PIN?", options: ["Ask the manager", "Me tab in the Team app", "On the Clover"], correctIndex: 1, sortOrder: 2 },
+  ]);
+  const [mod2] = await db.insert(s.trainingModules).values({ brandId: brandRow.id, title: "Masala Chai — the pull", description: "Hands-on: a manager signs you off after watching three pulls.", category: "Chai", requiredForRoles: ["staff", "shift_lead"], passScore: 100, estimatedMinutes: 20, sortOrder: 1, createdBy: owner.id }).returning();
+  await db.insert(s.trainingLessons).values([
+    { moduleId: mod2.id, title: "Ratios & timing", sortOrder: 0, body: "Per 12 oz: 180 ml water, 120 ml whole milk, 1.5 tsp Assam CTC, 1 tsp house masala, sugar to order.\nBoil water + tea + masala 2 min, add milk, bring to a rolling boil twice, strain. Total 5–6 min.", videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+    { moduleId: mod2.id, title: "Common mistakes", sortOrder: 1, body: "Milk added too early → flat chai. Boiled once → weak. Held too long → bitter. Re-boiling old chai → never." },
+  ]);
+  const [mod3] = await db.insert(s.trainingModules).values({ brandId: brandRow.id, title: "Food safety basics (Fraser Health)", category: "Food safety", requiredForRoles: [], passScore: 80, estimatedMinutes: 15, sortOrder: 2, createdBy: owner.id }).returning();
+  await db.insert(s.trainingLessons).values([{ moduleId: mod3.id, title: "Temps, sanitizer, hand-washing", sortOrder: 0, body: "Fridge ≤ 4°C, hot-hold ≥ 60°C, log twice a shift.\nSanitizer: 200 ppm chlorine or 200 ppm quat — test strip every change, every 2 hours.\nHands: 20 seconds, after phone, cash, bins, break." }]);
+  await db.insert(s.trainingQuestions).values([
+    { moduleId: mod3.id, prompt: "Fridge temperature must stay at or below…", options: ["4°C", "8°C", "10°C"], correctIndex: 0, sortOrder: 0 },
+    { moduleId: mod3.id, prompt: "How often is the sanitizer bucket changed?", options: ["Once a shift", "Every 2 hours", "When it looks dirty"], correctIndex: 1, sortOrder: 1 },
+  ]);
+  // Simran has done the welcome module; Arjun is mid-way
+  await db.insert(s.trainingProgress).values([
+    { userId: staff[0].id, moduleId: mod1.id, status: "passed", bestScore: 100, attempts: 1, startedAt: new Date(), completedAt: new Date(), lessonsDone: [] },
+    { userId: staff[1].id, moduleId: mod1.id, status: "in_progress", attempts: 0, startedAt: new Date(), lessonsDone: [] },
+  ]);
   console.log(`App Thru demo API client — key: cb_demo_appthru  secret: ${appThruSecret}`);
   console.log(`Seeded. Sign in as ${OWNER_EMAIL} (franchisor + owner). Store PIN for everyone: 1234.`);
 }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { brands, locations, memberships, organizations } from "@/db/schema";
+import { ensureStandardChannels } from "@/lib/chat";
 
 const schema = z.object({
   brandName: z.string().min(2),
@@ -55,7 +56,7 @@ export async function bootstrap(formData: FormData) {
     if (data.iAmFranchisor) {
       await tx.insert(memberships).values({ userId, role: "franchisor", brandId: brand.id });
     }
-    void loc;
+    await ensureStandardChannels(brand.id, org.id, [loc], userId);
   });
 
   redirect("/dashboard");
