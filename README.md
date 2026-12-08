@@ -27,6 +27,8 @@ Every employee gets their own login and ID on their phone. Installable PWA (Add 
 | Learn | Training modules by category with lessons (text + YouTube/Drive video), progress bar, multiple-choice quiz with pass mark, retry; hands-on modules are signed off by a manager |
 | Me | ID badge with employee number (TCB-0001…) and QR, stores, start date; notifications + install; name/mobile/emergency contact/language; store PIN; sign out |
 
+Also: **shift swaps** (offer a shift → teammate covers → manager approves, with pushes at each step) and a **Clock station** (`/kiosk`) for the store iPad — scan the badge QR with the camera or tap a PIN pad; warns when required training is still due.
+
 Manager side (desktop): **Training** (build modules, lessons, quiz as plain text, assign with due date + push, completion matrix with sign-off), **Team IDs** (employee numbers, app installed?, PIN set?, printable badge sheet), and the same chat at `/app/chat`. Standard channels are created automatically for every franchisee and store.
 
 Vlink endpoints: `GET /api/v1/staff/chat`, `GET|POST /api/v1/staff/chat/:id`, `GET /api/v1/staff/training`, `POST /api/v1/staff/training/:id`.

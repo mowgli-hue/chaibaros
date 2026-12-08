@@ -9,6 +9,7 @@ import { availability, employeeProfiles, memberships, shifts, users } from "@/db
 import { fmtDate, fmtDay, fmtTime, parseWeek, weekRange, money, paidHours } from "@/lib/dates";
 import { checkWeek, labourCostCents } from "@/lib/rules";
 import { assignShift, createShift, decideClaim, deleteShift, pinPunch, publishWeek } from "@/actions/schedule";
+import { decideSwap } from "@/actions/swaps";
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ location?: string; week?: string }> }) {
   const viewer = await requireViewer();
@@ -36,6 +37,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const claims = weekShifts.length
     ? await db.query.shiftClaims.findMany({ where: (c, { and, inArray, eq }) => and(inArray(c.shiftId, weekShifts.map((s) => s.id)), eq(c.status, "pending")), with: { user: true } })
     : [];
+  const swaps = manage ? await db.query.shiftSwaps.findMany({ where: (t, { eq }) => eq(t.status, "taken"), with: { shift: true, fromUser: true, toUser: true } }) : [];
+  const pendingSwaps = swaps.filter((x) => x.shift.locationId === active.id);
   const warnings = checkWeek(weekShifts, avail, names);
   const live = weekShifts.filter((s) => s.status !== "cancelled");
   const totalHours = live.reduce((a, s) => a + (s.userId ? paidHours(s.startsAt, s.endsAt, s.breakMin) : 0), 0);
@@ -128,6 +131,22 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
         {manage && (
           <div className="card">
+            {pendingSwaps.length > 0 && (
+              <>
+                <h2 className="font-semibold mb-2">Swap approvals</h2>
+                <ul className="text-sm space-y-2 mb-4">
+                  {pendingSwaps.map((x) => (
+                    <li key={x.id} className="flex items-center justify-between gap-2">
+                      <span>{x.fromUser.name} → <b>{x.toUser?.name}</b> · {fmtDay(x.shift.startsAt)} {fmtTime(x.shift.startsAt)}–{fmtTime(x.shift.endsAt)}{x.reason ? <span className="text-xs text-[#7a6a5c]"> · {x.reason}</span> : null}</span>
+                      <span className="flex gap-1">
+                        <form action={decideSwap}><input type="hidden" name="swapId" value={x.id} /><input type="hidden" name="decision" value="approved" /><button className="btn-primary btn-sm">Approve</button></form>
+                        <form action={decideSwap}><input type="hidden" name="swapId" value={x.id} /><input type="hidden" name="decision" value="denied" /><button className="btn-secondary btn-sm">Deny</button></form>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <h2 className="font-semibold mb-2">Open-shift claims</h2>
             {claims.length === 0 ? <p className="text-sm text-[#7a6a5c]">No pending claims.</p> : (
               <ul className="text-sm space-y-2">

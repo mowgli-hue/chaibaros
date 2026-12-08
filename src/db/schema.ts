@@ -1508,3 +1508,33 @@ export const messagesRelations = relations(messages, ({ one }) => ({
 export type Segment = typeof segments.$inferSelect;
 export type Campaign = typeof campaigns.$inferSelect;
 export type Automation = typeof automations.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Shift swaps: a person offers a published shift; a teammate takes it; manager approves.
+// ---------------------------------------------------------------------------
+
+export const shiftSwaps = pgTable(
+  "shift_swaps",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    shiftId: text("shift_id")
+      .notNull()
+      .references(() => shifts.id, { onDelete: "cascade" }),
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id").references(() => users.id, { onDelete: "set null" }),
+    reason: text("reason"),
+    status: text("status").notNull().default("open"), // open | taken | approved | denied | cancelled
+    decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("shift_swaps_shift_idx").on(t.shiftId), index("shift_swaps_status_idx").on(t.status)],
+);
+
+export const shiftSwapsRelations = relations(shiftSwaps, ({ one }) => ({
+  shift: one(shifts, { fields: [shiftSwaps.shiftId], references: [shifts.id] }),
+  fromUser: one(users, { fields: [shiftSwaps.fromUserId], references: [users.id] }),
+  toUser: one(users, { fields: [shiftSwaps.toUserId], references: [users.id] }),
+}));

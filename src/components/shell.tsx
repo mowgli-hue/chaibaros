@@ -15,6 +15,7 @@ const nav = [
   { href: "/training", label: "Training", min: "manager" },
   { href: "/app/chat", label: "Chat", min: "staff" },
   { href: "/close", label: "Daily close", min: "shift_lead" },
+  { href: "/kiosk", label: "Clock station", min: "shift_lead" },
   { href: "/timesheets", label: "Timesheets", min: "manager" },
   { href: "/loyalty", label: "Loyalty", min: "owner" },
   { href: "/inventory", label: "Inventory", min: "shift_lead" },
