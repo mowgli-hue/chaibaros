@@ -6,7 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:reset": "./scripts/reset-db.sh",
+    "typecheck": "tsc --noEmit",
+    "cron": "curl -fsS \"$AUTH_URL/api/cron?secret=$CRON_SECRET\""
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
@@ -38,5 +44,8 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -1,0 +1,34 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: chaibar }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/chaibar
+      AUTH_SECRET: ci-secret
+      AUTH_URL: http://localhost:3000
+      CRON_SECRET: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint src
+      - run: npx drizzle-kit migrate
+      - run: npx tsx scripts/seed.ts
+      - run: npm run build
+      - name: Smoke the API
+        run: |
+          (PORT=3000 npm run start &) ; sleep 8
+          curl -fsS http://localhost:3000/api/health
+          curl -fsS -o /dev/null -w "%{http_code}\n" http://localhost:3000/login | grep -q 200

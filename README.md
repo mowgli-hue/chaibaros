@@ -122,3 +122,13 @@ drizzle/                SQL migrations
 ## Roadmap (same database)
 
 Phase 2 ✅ order hub + menu + Clover feed + API → Phase 3 ✅ loyalty + promos + daily close + journal + staff API → Phase 4a ✅ staff app (clock, shifts, chat, training, IDs) → Phase 4 marketing engine (WhatsApp/SMS, segments, automations) → Phase 5 counter POS + Stripe Terminal + direct delivery-app APIs → Phase 6 multi-tenant billing for the franchise network. See the spec doc "Chai Bar OS — Custom Restaurant CRM & Operations Platform Spec".
+
+## Deploy — one click once accounts exist
+
+**Railway (all-in-one, recommended to start):** New project → add **Postgres** → add a service from this GitHub repo. Railway detects `Dockerfile` + `railway.json`; the start command runs migrations then serves. Set variables: `DATABASE_URL` (reference the Postgres service), `AUTH_SECRET`, `AUTH_URL` (the Railway public URL), `RESEND_API_KEY`, `EMAIL_FROM`, `CRON_SECRET`, `VAPID_*`. Add a Railway **cron service** (or a GitHub Actions schedule) hitting `GET $AUTH_URL/api/cron?secret=$CRON_SECRET` every 5 minutes.
+
+**Vercel (web) + Railway (Postgres):** import the repo on Vercel, set the same variables, keep `vercel.json` — it registers the 5-minute cron for you. Run `npm run db:migrate` once against the Railway database.
+
+**Custom domain:** point `team.thechaibar.ca` (staff app) and `os.thechaibar.ca` (admin) at the same deployment; set `AUTH_URL` to the primary one.
+
+CI (`.github/workflows/ci.yml`) typechecks, lints, migrates against a throwaway Postgres, seeds, builds and smoke-tests `/api/health` on every push.
