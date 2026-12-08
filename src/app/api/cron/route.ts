@@ -4,6 +4,10 @@ import { locationIntegrations } from "@/db/schema";
 import { json } from "@/lib/api-auth";
 import { syncClover } from "@/lib/clover";
 import { retryDueWebhooks } from "@/lib/webhooks";
+import { brands, campaigns } from "@/db/schema";
+import { and, lte } from "drizzle-orm";
+import { attributeCampaigns, runAutomations, runCampaign } from "@/lib/campaigns";
+import { refreshSegmentCounts } from "@/lib/segments";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,5 +29,18 @@ export async function GET(req: Request) {
       results[li.locationId] = { error: e instanceof Error ? e.message : String(e) };
     }
   }
-  return json({ ok: true, ms: Date.now() - started, webhooks_retried: webhooks, clover: results });
+  // Marketing: scheduled campaigns, automations, attribution, segment counts (per brand).
+  const marketing: Record<string, unknown> = {};
+  const allBrands = await db.select({ id: brands.id }).from(brands);
+  for (const b of allBrands) {
+    const due = await db.select().from(campaigns).where(and(eq(campaigns.brandId, b.id), eq(campaigns.status, "scheduled"), lte(campaigns.scheduledAt, new Date())));
+    const sending = await db.select().from(campaigns).where(and(eq(campaigns.brandId, b.id), eq(campaigns.status, "sending")));
+    let sent = 0;
+    for (const c of [...due, ...sending]) sent += (await runCampaign(c.id)).sent;
+    const auto = await runAutomations(b.id);
+    await attributeCampaigns(b.id);
+    if (new Date().getMinutes() < 5) await refreshSegmentCounts(b.id); // hourly
+    marketing[b.id] = { campaign_messages: sent, automation_messages: auto.sent };
+  }
+  return json({ ok: true, ms: Date.now() - started, webhooks_retried: webhooks, clover: results, marketing });
 }

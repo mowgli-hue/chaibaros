@@ -701,6 +701,10 @@ export const customers = pgTable(
     marketingConsent: boolean("marketing_consent").notNull().default(false),
     consentSource: text("consent_source"),
     consentAt: timestamp("consent_at", { withTimezone: true }),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    birthday: text("birthday"), // MM-DD
+    preferredChannel: text("preferred_channel").notNull().default("whatsapp"), // whatsapp | sms | email
+    locale: text("locale").notNull().default("en"),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     visits: integer("visits").notNull().default(0),
@@ -1367,3 +1371,140 @@ export const trainingProgressRelations = relations(trainingProgress, ({ one }) =
 export type ChatChannel = typeof chatChannels.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type TrainingModule = typeof trainingModules.$inferSelect;
+
+// ===========================================================================
+// PHASE 4 — Marketing engine: segments, campaigns, automations, messages, inbox
+// ===========================================================================
+
+export const msgChannelEnum = pgEnum("msg_channel", ["whatsapp", "sms", "email"]);
+export const msgDirectionEnum = pgEnum("msg_direction", ["out", "in"]);
+export const msgStatusEnum = pgEnum("msg_status", ["queued", "sent", "delivered", "failed", "replied", "received"]);
+
+/** Saved audience definition. `rules` is a small DSL evaluated in src/lib/segments.ts. */
+export const segments = pgTable(
+  "segments",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    brandId: text("brand_id")
+      .notNull()
+      .references(() => brands.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    rules: jsonb("rules").$type<SegmentRules>().notNull().default({}),
+    lastCount: integer("last_count"),
+    lastCountedAt: timestamp("last_counted_at", { withTimezone: true }),
+    system: boolean("system").notNull().default(false), // built-in: regulars, slipping, lapsed, app-never-tried
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("segments_brand_idx").on(t.brandId)],
+);
+
+export type SegmentRules = {
+  minVisits?: number;
+  maxVisits?: number;
+  lastSeenWithinDays?: number; // seen in the last N days
+  lastSeenOlderThanDays?: number; // NOT seen for N days
+  minLifetimeCents?: number;
+  channelsUsed?: string[]; // has ordered on any of these
+  channelsNotUsed?: string[]; // has never ordered on these
+  locationIds?: string[]; // has ordered at any of these
+  consentRequired?: boolean; // default true
+  tier?: string[];
+};
+
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    brandId: text("brand_id")
+      .notNull()
+      .references(() => brands.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    channel: msgChannelEnum("channel").notNull().default("whatsapp"),
+    segmentId: text("segment_id").references(() => segments.id, { onDelete: "set null" }),
+    /** Message body; {{name}}, {{code}}, {{store}} placeholders. For WhatsApp marketing, `templateName` must be a Meta-approved template. */
+    body: text("body").notNull(),
+    templateName: text("template_name"),
+    promoCode: text("promo_code"),
+    status: text("status").notNull().default("draft"), // draft | scheduled | sending | sent | cancelled
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    audienceCount: integer("audience_count").notNull().default(0),
+    sentCount: integer("sent_count").notNull().default(0),
+    deliveredCount: integer("delivered_count").notNull().default(0),
+    failedCount: integer("failed_count").notNull().default(0),
+    repliedCount: integer("replied_count").notNull().default(0),
+    attributedOrders: integer("attributed_orders").notNull().default(0),
+    attributedCents: integer("attributed_cents").notNull().default(0),
+    costCents: integer("cost_cents").notNull().default(0),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("campaigns_brand_idx").on(t.brandId)],
+);
+
+/** Trigger-based messages. `trigger` keys: first_order, nth_visit, slipping, lapsed, birthday, post_visit_review, app_never_tried. */
+export const automations = pgTable(
+  "automations",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    brandId: text("brand_id")
+      .notNull()
+      .references(() => brands.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    trigger: text("trigger").notNull(),
+    /** trigger params: { n: 5 } for nth_visit, { days: 21 } for slipping, { everyNth: 4 } for review ask */
+    params: jsonb("params").$type<Record<string, number | string>>().notNull().default({}),
+    channel: msgChannelEnum("channel").notNull().default("whatsapp"),
+    body: text("body").notNull(),
+    templateName: text("template_name"),
+    promoCode: text("promo_code"),
+    /** Minimum days between two sends of this automation to the same customer. */
+    cooldownDays: integer("cooldown_days").notNull().default(60),
+    quietStart: integer("quiet_start").notNull().default(21), // 9 pm
+    quietEnd: integer("quiet_end").notNull().default(9), // 9 am
+    active: boolean("active").notNull().default(true),
+    sentCount: integer("sent_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("automations_brand_idx").on(t.brandId)],
+);
+
+/** Every outbound and inbound message, for attribution, compliance and the inbox. */
+export const messages = pgTable(
+  "messages",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    brandId: text("brand_id")
+      .notNull()
+      .references(() => brands.id, { onDelete: "cascade" }),
+    customerId: text("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    campaignId: text("campaign_id").references(() => campaigns.id, { onDelete: "set null" }),
+    automationId: text("automation_id").references(() => automations.id, { onDelete: "set null" }),
+    channel: msgChannelEnum("channel").notNull(),
+    direction: msgDirectionEnum("direction").notNull(),
+    to: text("to").notNull(), // phone or email
+    body: text("body").notNull(),
+    status: msgStatusEnum("status").notNull().default("queued"),
+    providerId: text("provider_id"),
+    error: text("error"),
+    costCents: integer("cost_cents").notNull().default(0),
+    handledBy: text("handled_by").references(() => users.id, { onDelete: "set null" }),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("messages_customer_idx").on(t.customerId, t.createdAt), index("messages_campaign_idx").on(t.campaignId), index("messages_inbox_idx").on(t.brandId, t.direction, t.handledAt)],
+);
+
+export const campaignsRelations = relations(campaigns, ({ one, many }) => ({
+  segment: one(segments, { fields: [campaigns.segmentId], references: [segments.id] }),
+  messages: many(messages),
+}));
+export const messagesRelations = relations(messages, ({ one }) => ({
+  customer: one(customers, { fields: [messages.customerId], references: [customers.id] }),
+  campaign: one(campaigns, { fields: [messages.campaignId], references: [campaigns.id] }),
+}));
+
+export type Segment = typeof segments.$inferSelect;
+export type Campaign = typeof campaigns.$inferSelect;
+export type Automation = typeof automations.$inferSelect;

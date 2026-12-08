@@ -20,6 +20,7 @@ const nav = [
   { href: "/inventory", label: "Inventory", min: "shift_lead" },
   { href: "/compliance", label: "Compliance", min: "manager" },
   { href: "/customers", label: "Customers", min: "manager" },
+  { href: "/marketing", label: "Marketing", min: "owner" },
   { href: "/reports", label: "Reports", min: "manager" },
   { href: "/integrations", label: "Integrations", min: "manager" },
   { href: "/locations", label: "Locations", min: "owner" },

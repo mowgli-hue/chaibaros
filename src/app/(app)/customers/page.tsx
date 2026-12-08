@@ -4,6 +4,7 @@ import { Shell, PageTitle, Badge } from "@/components/shell";
 import { db } from "@/db";
 import { customers } from "@/db/schema";
 import { fmtDate, money } from "@/lib/dates";
+import { setConsent } from "@/actions/marketing";
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ location?: string; q?: string; sort?: string }> }) {
   const viewer = await requireViewer();
@@ -35,7 +36,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 <td>{c.visits}</td><td>{money(c.lifetimeCents)}</td><td>{money(c.visits ? Math.round(c.lifetimeCents / c.visits) : 0)}</td>
                 <td className="text-xs">{fmtDate(c.firstSeenAt)}</td>
                 <td className="text-xs">{fmtDate(c.lastSeenAt)}{c.lastSeenAt.getTime() < lapsedCut && c.visits > 1 && <Badge tone="warn">lapsed</Badge>}</td>
-                <td>{c.marketingConsent ? <Badge tone="good">yes · {c.consentSource}</Badge> : <Badge>no</Badge>}</td>
+                <td>
+                  <form action={setConsent} className="flex items-center gap-1"><input type="hidden" name="customerId" value={c.id} /><input type="checkbox" name="consent" defaultChecked={c.marketingConsent && !c.unsubscribedAt} /><button className="btn-secondary btn-sm">Save</button>{c.unsubscribedAt ? <Badge tone="bad">STOP</Badge> : c.marketingConsent ? <Badge tone="good">{c.consentSource}</Badge> : null}</form>
+                </td>
                 <td className="text-xs">{Object.keys(c.externalIds).join(", ")}</td>
               </tr>
             ))}
