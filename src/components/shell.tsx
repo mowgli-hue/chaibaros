@@ -22,6 +22,7 @@ const nav = [
   { href: "/compliance", label: "Compliance", min: "manager" },
   { href: "/customers", label: "Customers", min: "manager" },
   { href: "/marketing", label: "Marketing", min: "owner" },
+  { href: "/bank", label: "Bank", min: "owner" },
   { href: "/reports", label: "Reports", min: "manager" },
   { href: "/integrations", label: "Integrations", min: "manager" },
   { href: "/locations", label: "Locations", min: "owner" },
@@ -44,7 +45,7 @@ export function Shell({ viewer, locationId, children }: { viewer: Viewer; locati
           <Link href="/dashboard" className="font-bold text-[var(--chai)] whitespace-nowrap">{env.appName}</Link>
           <nav className="flex flex-wrap gap-0.5">
             {nav.filter((n) => best >= rank[n.min]).map((n) => (
-              <Link key={n.href} href={`${n.href}${n.href === "/brand" || n.href === "/locations" || n.href.startsWith("/app") ? "" : q}`} className="px-3 py-1.5 rounded-lg text-sm hover:bg-[#f3eee6] whitespace-nowrap">
+              <Link key={n.href} href={`${n.href}${n.href === "/brand" || n.href === "/locations" || n.href === "/bank" || n.href.startsWith("/app") ? "" : q}`} className="px-3 py-1.5 rounded-lg text-sm hover:bg-[#f3eee6] whitespace-nowrap">
                 {n.label}
               </Link>
             ))}

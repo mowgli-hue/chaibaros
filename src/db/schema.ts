@@ -1538,3 +1538,123 @@ export const shiftSwapsRelations = relations(shiftSwaps, ({ one }) => ({
   fromUser: one(users, { fields: [shiftSwaps.fromUserId], references: [users.id] }),
   toUser: one(users, { fields: [shiftSwaps.toUserId], references: [users.id] }),
 }));
+
+// ===========================================================================
+// Bank & reconciliation
+// ===========================================================================
+
+export const bankAccounts = pgTable(
+  "bank_accounts",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    bankName: text("bank_name").notNull(), // TD, RBC, Scotiabank, BMO, CIBC, Vancity, other
+    nickname: text("nickname").notNull(), // "KG operating"
+    last4: text("last4"),
+    currency: text("currency").notNull().default("CAD"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("bank_accounts_org_idx").on(t.organizationId)],
+);
+
+export const bankImports = pgTable("bank_imports", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  accountId: text("account_id")
+    .notNull()
+    .references(() => bankAccounts.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  fileHash: text("file_hash").notNull(),
+  format: text("format").notNull(), // csv | pdf
+  periodStart: text("period_start"),
+  periodEnd: text("period_end"),
+  rowsTotal: integer("rows_total").notNull().default(0),
+  rowsNew: integer("rows_new").notNull().default(0),
+  rowsDuplicate: integer("rows_duplicate").notNull().default(0),
+  openingBalanceCents: integer("opening_balance_cents"),
+  closingBalanceCents: integer("closing_balance_cents"),
+  importedBy: text("imported_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Categories used for the P&L-lite and journal mapping. */
+export const bankCategoryEnum = pgEnum("bank_category", [
+  "card_settlement", // Clover / processor deposits
+  "aggregator_payout", // Uber Eats, DoorDash, Skip
+  "app_thru_payout", // Stripe payouts
+  "cash_deposit",
+  "other_income",
+  "transfer", // between own accounts / owner
+  "payroll",
+  "rent",
+  "supplies", // food & packaging
+  "utilities",
+  "franchise_fees", // royalty, ad fund
+  "insurance",
+  "tax_cra", // GST/PST remittance, payroll remittance, corporate tax
+  "bank_fees",
+  "loan_lease", // financing, equipment lease
+  "marketing",
+  "software",
+  "repairs",
+  "owner_draw",
+  "other_expense",
+  "uncategorized",
+]);
+
+export const bankTransactions = pgTable(
+  "bank_transactions",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => bankAccounts.id, { onDelete: "cascade" }),
+    importId: text("import_id").references(() => bankImports.id, { onDelete: "set null" }),
+    date: text("date").notNull(), // YYYY-MM-DD
+    description: text("description").notNull(),
+    amountCents: integer("amount_cents").notNull(), // + credit, − debit
+    balanceCents: integer("balance_cents"),
+    category: bankCategoryEnum("category").notNull().default("uncategorized"),
+    counterparty: text("counterparty"),
+    locationId: text("location_id").references(() => locations.id, { onDelete: "set null" }),
+    /** reconciliation: daily_close:<locationId>:<day> | order_payout:<channel>:<week> | manual */
+    matchRef: text("match_ref"),
+    matchDeltaCents: integer("match_delta_cents"),
+    reviewed: boolean("reviewed").notNull().default(false),
+    note: text("note"),
+    /** sha256(account, date, description, amount, running index) — dedupes re-imports */
+    hash: text("hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("bank_tx_hash").on(t.hash), index("bank_tx_account_date_idx").on(t.accountId, t.date), index("bank_tx_category_idx").on(t.category)],
+);
+
+/** Pattern → category/counterparty. Brand-level defaults + org-specific additions. */
+export const bankRules = pgTable(
+  "bank_rules",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    organizationId: text("organization_id").references(() => organizations.id, { onDelete: "cascade" }), // null = global default
+    pattern: text("pattern").notNull(), // case-insensitive regex
+    category: bankCategoryEnum("category").notNull(),
+    counterparty: text("counterparty"),
+    locationId: text("location_id").references(() => locations.id, { onDelete: "set null" }),
+    priority: integer("priority").notNull().default(100),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("bank_rules_org_idx").on(t.organizationId)],
+);
+
+export const bankAccountsRelations = relations(bankAccounts, ({ one, many }) => ({
+  organization: one(organizations, { fields: [bankAccounts.organizationId], references: [organizations.id] }),
+  transactions: many(bankTransactions),
+  imports: many(bankImports),
+}));
+export const bankTransactionsRelations = relations(bankTransactions, ({ one }) => ({
+  account: one(bankAccounts, { fields: [bankTransactions.accountId], references: [bankAccounts.id] }),
+}));
+
+export type BankTransaction = typeof bankTransactions.$inferSelect;
+export type BankCategory = (typeof bankCategoryEnum.enumValues)[number];

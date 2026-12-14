@@ -3,6 +3,15 @@
 Back office for The Chai Bar and its franchise network: every store, every channel, one
 database. v1 = people and stock; Phase 2 = orders, menu, Clover feed, public API, reports.
 
+## Bank & reconciliation (`/bank`)
+
+| Area | What works |
+| --- | --- |
+| Import | PDF statements (TD, RBC, Scotia, BMO, CIBC layouts via `pdftotext`) and CSV exports; sign inferred from the running balance; duplicates skipped on re-upload; per-entity bank accounts. |
+| Categorize | Default rules for Clover / processor deposits, Uber / DoorDash / Skip payouts, Stripe, franchise royalty, payroll, CRA, rent, suppliers, utilities, insurance, fees, loans, marketing, software, repairs, transfers; per-entity custom rules; "make a rule" from any corrected line. |
+| Reconcile | Card settlements matched to a store day's card total (locked daily close or sales feed) landing 0–3 days later within 2%; unmatched settlements flagged. |
+| Summary | Income vs expense by category per entity for the last 6 months, straight from the bank, transfers excluded. |
+
 ## Phase 4 — Marketing engine (`/marketing`)
 
 | Area | What works |

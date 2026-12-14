@@ -57,8 +57,9 @@ export async function runCloverSync(formData: FormData) {
   const viewer = await requireViewer();
   const locationId = String(formData.get("locationId"));
   assertManage(viewer, locationId);
-  const r = await syncClover(locationId);
-  await rebuildFacts(locationId, new Date(Date.now() - 45 * 24 * 3600 * 1000), new Date());
+  const backfill = formData.get("backfillDays") ? Number(formData.get("backfillDays")) : undefined;
+  const r = await syncClover(locationId, backfill);
+  await rebuildFacts(locationId, new Date(Date.now() - Math.max(45, backfill ?? 0) * 24 * 3600 * 1000), new Date());
   await db.insert(auditLog).values({ actorId: viewer.id, locationId, entity: "integration", entityId: "clover", action: "sync", diff: r });
   revalidatePath("/integrations");
   revalidatePath("/orders");

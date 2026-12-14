@@ -131,10 +131,10 @@ type CloverOrder = {
 };
 
 /** Pull orders modified since the cursor. Paid (locked) orders become completed orders in our hub. */
-export async function syncClover(locationId: string) {
+export async function syncClover(locationId: string, backfillDays?: number) {
   const { li, cfg } = await cfgFor(locationId);
   const [loc] = await db.select().from(locations).where(eq(locations.id, locationId));
-  const since = li.cursor ? Number(li.cursor) : Date.now() - 24 * 3600 * 1000;
+  const since = backfillDays ? Date.now() - backfillDays * 86400000 : li.cursor ? Number(li.cursor) : Date.now() - 24 * 3600 * 1000;
   const path = `/orders?filter=modifiedTime>=${since}&expand=lineItems,payments,discounts,customers,refunds,lineItems.modifications&orderBy=modifiedTime%20ASC&limit=200`;
   let imported = 0;
   let skipped = 0;

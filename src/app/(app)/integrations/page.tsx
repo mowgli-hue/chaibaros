@@ -39,7 +39,8 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
               <div className="text-xs text-[#7a6a5c]">Last sync: {clover.lastSyncAt ? fmtDateTime(clover.lastSyncAt) : "never"}{clover.lastError && <span className="text-red-700"> · {clover.lastError}</span>}</div>
               <div className="flex flex-wrap gap-2">
                 <form action={runCloverImportMenu}><input type="hidden" name="locationId" value={active.id} /><button className="btn-secondary btn-sm">Import menu from Clover</button></form>
-                <form action={runCloverSync}><input type="hidden" name="locationId" value={active.id} /><button className="btn-secondary btn-sm">Sync orders now</button></form>
+                <form action={runCloverSync} className="flex gap-1 items-center"><input type="hidden" name="locationId" value={active.id} /><button className="btn-secondary btn-sm">Sync orders now</button></form>
+                <form action={runCloverSync} className="flex gap-1 items-center"><input type="hidden" name="locationId" value={active.id} /><input name="backfillDays" type="number" className="input !w-20 !py-1" defaultValue={90} /><button className="btn-secondary btn-sm">Backfill days</button></form>
                 <form action={disconnectIntegration}><input type="hidden" name="locationId" value={active.id} /><input type="hidden" name="provider" value="clover" /><button className="btn-secondary btn-sm">Disconnect</button></form>
               </div>
               <p className="text-xs text-[#7a6a5c]">Automatic sync: point a cron at <code>{env.appUrl}/api/cron?secret=…</code> every 2–5 minutes (Vercel cron, Railway cron, or GitHub Actions).</p>
