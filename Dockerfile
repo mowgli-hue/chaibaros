@@ -27,4 +27,4 @@ COPY --from=build /app/scripts ./scripts
 COPY --from=build /app/next.config.ts ./next.config.ts
 EXPOSE 3000
 # Migrate then serve. (Railway runs this as the start command.)
-CMD ["sh", "-c", "npx drizzle-kit migrate && npm run start"]
+CMD ["sh", "-c", "npx drizzle-kit migrate && npm run db:bootstrap && npm run start"]

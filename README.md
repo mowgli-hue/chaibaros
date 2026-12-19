@@ -121,7 +121,20 @@ Outbound webhooks: `POST <webhookUrl>` with `X-Chaibar-Signature = HMAC_SHA256(s
 With no `RESEND_API_KEY`, sign-in links and invites are printed to the terminal instead of emailed.
 Sign in with the `OWNER_EMAIL` you seeded (franchisor + owner). Seeded store PIN for everyone: `1234`.
 
-## Deploy (Railway + Vercel, or Railway only)
+## Deploy
+
+### First boot in production
+
+The start command runs `drizzle-kit migrate`, then `npm run db:bootstrap`, then `next start`.
+`bootstrap` is idempotent: on an empty database it creates The Chai Bar brand, the three
+franchisee entities (1523025 / 1601813 / 1569981 B.C. Ltd.), the four stores, the owner
+account (`OWNER_EMAIL`, default mowgli@junglelabsworld.com) as franchisor + owner, standard
+chat channels, the Chai Club loyalty program and two starter training modules. No demo data —
+run `npm run db:seed` only on a dev database.
+
+Sign in with a magic link to `OWNER_EMAIL`. With `RESEND_API_KEY` unset the link is printed in
+the deploy logs instead of emailed; set a Resend key + verified `EMAIL_FROM` domain for real mail.
+ (Railway + Vercel, or Railway only)
 
 1. Railway: add a Postgres service; copy `DATABASE_URL`.
 2. Set env vars: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` (your public URL), `RESEND_API_KEY`, `EMAIL_FROM` (verified domain in Resend), `APP_NAME`.

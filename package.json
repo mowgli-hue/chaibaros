@@ -12,7 +12,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:reset": "./scripts/reset-db.sh",
     "typecheck": "tsc --noEmit",
-    "cron": "curl -fsS \"$AUTH_URL/api/cron?secret=$CRON_SECRET\""
+    "cron": "curl -fsS \"$AUTH_URL/api/cron?secret=$CRON_SECRET\"",
+    "db:bootstrap": "tsx scripts/bootstrap.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
