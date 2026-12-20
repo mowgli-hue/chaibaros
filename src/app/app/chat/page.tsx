@@ -27,13 +27,13 @@ export default async function ChatList() {
               <span className="text-2xl">{ICON[c.kind]}</span>
               <span className="flex-1 min-w-0">
                 <span className="font-semibold block truncate">{c.name}</span>
-                <span className="text-xs text-[#7a6a5c]">{c.lastMessageAt ? fmtDateTime(c.lastMessageAt) : "No messages yet"}{c.postMinRole !== "staff" ? " · managers post" : ""}</span>
+                <span className="text-xs text-[#6b7280]">{c.lastMessageAt ? fmtDateTime(c.lastMessageAt) : "No messages yet"}{c.postMinRole !== "staff" ? " · managers post" : ""}</span>
               </span>
-              {c.unread > 0 && <span className="bg-[var(--chai)] text-white rounded-full text-xs px-2 py-0.5">{c.unread}</span>}
+              {c.unread > 0 && <span className="bg-[#111827] text-white rounded-full text-xs px-2 py-0.5">{c.unread}</span>}
             </Link>
           </li>
         ))}
-        {channels.length === 0 && <li className="text-sm text-[#7a6a5c]">No channels yet — your manager sets these up.</li>}
+        {channels.length === 0 && <li className="text-sm text-[#6b7280]">No channels yet — your manager sets these up.</li>}
       </ul>
       <Card title="Message a teammate">
         <form action={startDirect} className="flex gap-2">

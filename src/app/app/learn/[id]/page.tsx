@@ -33,10 +33,10 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
           <b>{sp.passed === "1" ? "Passed" : "Not yet"} — {sp.score}%</b> {sp.passed === "1" ? "Nice work. This module is complete." : `You need ${m.passScore}%. Re-read the lessons and try again.`}
         </div>
       )}
-      {m.description && <p className="text-sm text-[#5b3a1e]">{m.description}</p>}
+      {m.description && <p className="text-sm text-[#111827]">{m.description}</p>}
       <div className="flex gap-1 overflow-x-auto pb-1">
-        {lessons.map((l, i) => <Link key={l.id} href={`/app/learn/${id}?lesson=${l.id}`} className={`shrink-0 rounded-full px-3 py-1 text-xs border ${current?.id === l.id ? "bg-[var(--chai)] text-white border-[var(--chai)]" : done.has(l.id) ? "bg-green-100 border-green-200 text-green-800" : "bg-white border-[var(--line)]"}`}>{i + 1}. {l.title}</Link>)}
-        {questions.length > 0 && <Link href={`/app/learn/${id}?lesson=quiz`} className={`shrink-0 rounded-full px-3 py-1 text-xs border ${sp.lesson === "quiz" ? "bg-[var(--chai)] text-white border-[var(--chai)]" : "bg-white border-[var(--line)]"}`}>Quiz</Link>}
+        {lessons.map((l, i) => <Link key={l.id} href={`/app/learn/${id}?lesson=${l.id}`} className={`shrink-0 rounded-full px-3 py-1 text-xs border ${current?.id === l.id ? "bg-[#111827] text-white border-[#111827]" : done.has(l.id) ? "bg-green-100 border-green-200 text-green-800" : "bg-white border-[#e5e7eb]"}`}>{i + 1}. {l.title}</Link>)}
+        {questions.length > 0 && <Link href={`/app/learn/${id}?lesson=quiz`} className={`shrink-0 rounded-full px-3 py-1 text-xs border ${sp.lesson === "quiz" ? "bg-[#111827] text-white border-[#111827]" : "bg-white border-[#e5e7eb]"}`}>Quiz</Link>}
       </div>
 
       {sp.lesson !== "quiz" && current && (
@@ -57,7 +57,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
             {questions.map((q, i) => (
               <fieldset key={q.id} className="space-y-1">
                 <legend className="text-sm font-medium">{i + 1}. {q.prompt}</legend>
-                {q.options.map((o, oi) => <label key={oi} className="flex items-center gap-2 text-sm p-2 rounded-lg border border-[var(--line)] bg-white"><input type="radio" name={`q:${q.id}`} value={oi} required />{o}</label>)}
+                {q.options.map((o, oi) => <label key={oi} className="flex items-center gap-2 text-sm p-2 rounded-lg border border-[#e5e7eb] bg-white"><input type="radio" name={`q:${q.id}`} value={oi} required />{o}</label>)}
               </fieldset>
             ))}
             <button className="btn-primary w-full">Submit answers</button>

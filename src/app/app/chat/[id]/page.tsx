@@ -35,12 +35,12 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
           const acked = m.ackedBy.includes(viewer.id);
           return (
             <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-[var(--chai)] text-white" : "bg-white border border-[var(--line)]"}`}>
+              <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-[#111827] text-white" : "bg-white border border-[#e5e7eb]"}`}>
                 {!mine && <div className="text-[11px] font-semibold opacity-80">{m.author}</div>}
                 <div className="whitespace-pre-wrap break-words">{m.body}</div>
                 {m.attachments.map((a, i) => a.type === "image" ? // eslint-disable-next-line @next/next/no-img-element
                 <img key={i} src={a.url} alt={a.name} className="mt-2 rounded-lg max-h-64" /> : <a key={i} href={a.url} target="_blank" className="block mt-1 underline text-xs">{a.name}</a>)}
-                <div className={`text-[10px] mt-1 ${mine ? "opacity-70" : "text-[#7a6a5c]"}`}>{fmtDateTime(m.createdAt)}{m.pinned ? " · pinned" : ""}</div>
+                <div className={`text-[10px] mt-1 ${mine ? "opacity-70" : "text-[#6b7280]"}`}>{fmtDateTime(m.createdAt)}{m.pinned ? " · pinned" : ""}</div>
                 {m.requiresAck && (
                   <div className="mt-2 flex items-center gap-2">
                     {acked ? <Badge tone="good">You acknowledged</Badge> : <form action={acknowledge}><input type="hidden" name="messageId" value={m.id} /><button className="btn-secondary btn-sm">Got it ✓</button></form>}
@@ -57,9 +57,9 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
             </li>
           );
         })}
-        {msgs.length === 0 && <li className="text-sm text-[#7a6a5c] text-center py-8">No messages yet.</li>}
+        {msgs.length === 0 && <li className="text-sm text-[#6b7280] text-center py-8">No messages yet.</li>}
       </ul>
-      <div className="fixed bottom-[calc(56px+env(safe-area-inset-bottom))] inset-x-0 max-w-lg mx-auto bg-white border-t border-[var(--line)] p-2">
+      <div className="fixed bottom-[calc(56px+env(safe-area-inset-bottom))] inset-x-0 max-w-lg mx-auto bg-white border-t border-[#e5e7eb] p-2">
         {poster ? (
           <form action={sendMessage} className="space-y-1">
             <input type="hidden" name="channelId" value={id} />
@@ -67,14 +67,14 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
               <textarea name="body" rows={1} className="input flex-1 !py-2" placeholder="Message…" required />
               <button className="btn-primary">Send</button>
             </div>
-            <div className="flex gap-3 text-[11px] text-[#7a6a5c] items-center">
+            <div className="flex gap-3 text-[11px] text-[#6b7280] items-center">
               <input name="link" className="input !py-1 !text-xs flex-1" placeholder="Photo/link URL (optional)" />
               {isMgr && <label className="flex items-center gap-1"><input type="checkbox" name="requiresAck" />Needs OK</label>}
               {isMgr && <label className="flex items-center gap-1"><input type="checkbox" name="pinned" />Pin</label>}
             </div>
           </form>
         ) : (
-          <p className="text-xs text-[#7a6a5c] text-center py-2">Only managers post here. Tap “Got it” on anything that needs your OK.</p>
+          <p className="text-xs text-[#6b7280] text-center py-2">Only managers post here. Tap “Got it” on anything that needs your OK.</p>
         )}
       </div>
     </AppShell>

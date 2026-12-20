@@ -7,11 +7,6 @@ import { myUpcomingShifts, openClockEntry } from "@/lib/queries";
 import { fmtDateTime, fmtTime } from "@/lib/dates";
 import { appClockIn, appClockOut } from "@/actions/staff-app";
 
-function elapsed(from: Date) {
-  const m = Math.max(0, Math.round((Date.now() - from.getTime()) / 60000));
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
-}
-
 export default async function AppHome() {
   const viewer = await requireViewer();
   const [shifts, open] = await Promise.all([myUpcomingShifts(viewer.id, 3), openClockEntry(viewer.id)]);
@@ -19,7 +14,6 @@ export default async function AppHome() {
   const todayShift = shifts.find((s) => s.startsAt.toDateString() === now.toDateString());
   const next = shifts[0];
   const defaultStore = todayShift?.locationId ?? next?.locationId ?? viewer.locations[0]?.id;
-  const since = open ? elapsed(open.clockIn) : "";
 
   return (
     <AppShell viewer={viewer} active="/app" subtitle={now.toLocaleDateString("en-CA", { weekday: "long", day: "numeric", month: "long" })}>
@@ -29,7 +23,7 @@ export default async function AppHome() {
         <section className="rounded-2xl bg-[#1f6b3a] text-white p-5">
           <div className="text-[13px] uppercase tracking-wide opacity-80">On the clock</div>
           <div className="text-[28px] font-semibold leading-tight mt-1">{open.location.name}</div>
-          <div className="text-[15px] opacity-90 mt-1">Since {fmtTime(open.clockIn)} · {since}</div>
+          <div className="text-[15px] opacity-90 mt-1">Clocked in at {fmtTime(open.clockIn)}</div>
           <form action={appClockOut} className="mt-5 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <label className="text-[15px]" htmlFor="breakMin">Break taken</label>
@@ -41,40 +35,40 @@ export default async function AppHome() {
           </form>
         </section>
       ) : (
-        <form action={appClockIn} className="rounded-2xl border border-[#e9e2d8] bg-white p-5 space-y-4">
+        <form action={appClockIn} className="rounded-2xl border border-[#e5e7eb] bg-white p-5 space-y-4">
           <div>
-            <div className="text-[13px] uppercase tracking-wide text-[#8a7a6c]">Where are you working?</div>
+            <div className="text-[13px] uppercase tracking-wide text-[#6b7280]">Where are you working?</div>
             <StorePicker stores={viewer.locations.map((l) => ({ id: l.id, name: l.name, city: l.city }))} defaultId={defaultStore} />
           </div>
-          <div className="text-[15px] text-[#6b5b4d]">
-            {todayShift ? <>Today&apos;s shift: <b className="text-[#1f1a16]">{fmtTime(todayShift.startsAt)}–{fmtTime(todayShift.endsAt)}</b> at {todayShift.location.name}</> : next ? <>Next shift: <b className="text-[#1f1a16]">{fmtDateTime(next.startsAt)}</b></> : "No shift scheduled today."}
+          <div className="text-[15px] text-[#4b5563]">
+            {todayShift ? <>Today&apos;s shift: <b className="text-[#111827]">{fmtTime(todayShift.startsAt)}–{fmtTime(todayShift.endsAt)}</b> at {todayShift.location.name}</> : next ? <>Next shift: <b className="text-[#111827]">{fmtDateTime(next.startsAt)}</b></> : "No shift scheduled today."}
           </div>
-          <button className="w-full rounded-xl bg-[#5b3a1e] text-white text-[18px] font-semibold py-4">Clock in</button>
+          <button className="w-full rounded-xl bg-[#111827] text-white text-[18px] font-semibold py-4">Clock in</button>
         </form>
       )}
 
       <Card title="Coming up">
         {shifts.length === 0 ? (
-          <p className="text-[15px] text-[#6b5b4d]">No shifts yet. Your manager adds them; check back here.</p>
+          <p className="text-[15px] text-[#4b5563]">No shifts yet. Your manager adds them; check back here.</p>
         ) : (
-          <ul className="divide-y divide-[#f0eae2]">
+          <ul className="divide-y divide-[#eef0f3]">
             {shifts.map((s) => (
               <li key={s.id} className="py-2.5 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[16px] font-medium">{fmtDateTime(s.startsAt).replace(/,.*$/, "")} · {fmtTime(s.startsAt)}–{fmtTime(s.endsAt)}</div>
-                  <div className="text-[13px] text-[#8a7a6c]">{s.location.name}{s.position ? ` · ${s.position}` : ""}</div>
+                  <div className="text-[13px] text-[#6b7280]">{s.location.name}{s.position ? ` · ${s.position}` : ""}</div>
                 </div>
                 {s.status === "open" && <Chip tone="info">open</Chip>}
               </li>
             ))}
           </ul>
         )}
-        <Link href="/app/shifts" className="block mt-3 text-[15px] font-medium text-[#5b3a1e]">All shifts →</Link>
+        <Link href="/app/shifts" className="block mt-3 text-[15px] font-medium text-[#111827]">All shifts →</Link>
       </Card>
 
-      <Link href="/app/report" className="block rounded-2xl border border-[#e9e2d8] bg-white p-4">
+      <Link href="/app/report" className="block rounded-2xl border border-[#e5e7eb] bg-white p-4">
         <div className="text-[16px] font-medium">Something not working?</div>
-        <div className="text-[14px] text-[#8a7a6c]">Report a problem — your manager is notified right away.</div>
+        <div className="text-[14px] text-[#6b7280]">Report a problem — your manager is notified right away.</div>
       </Link>
     </AppShell>
   );

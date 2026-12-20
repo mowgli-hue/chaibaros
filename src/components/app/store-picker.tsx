@@ -12,9 +12,9 @@ export function StorePicker({ stores, defaultId, name = "locationId" }: { stores
       {stores.map((s) => {
         const on = s.id === id;
         return (
-          <button key={s.id} type="button" onClick={() => setId(s.id)} aria-pressed={on} className={`rounded-xl border px-3 py-3 text-left transition ${on ? "border-[#5b3a1e] bg-[#5b3a1e] text-white" : "border-[#e2d9cd] bg-white text-[#1f1a16]"}`}>
+          <button key={s.id} type="button" onClick={() => setId(s.id)} aria-pressed={on} className={`rounded-xl border px-3 py-3 text-left transition ${on ? "border-[#111827] bg-[#111827] text-white" : "border-[#d1d5db] bg-white text-[#111827]"}`}>
             <div className="text-[16px] font-semibold leading-tight">{s.name}</div>
-            {s.city && <div className={`text-[12px] ${on ? "opacity-80" : "text-[#8a7a6c]"}`}>{s.city}</div>}
+            {s.city && <div className={`text-[12px] ${on ? "opacity-80" : "text-[#6b7280]"}`}>{s.city}</div>}
           </button>
         );
       })}
