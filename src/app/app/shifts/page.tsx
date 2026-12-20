@@ -4,11 +4,9 @@ import { Badge } from "@/components/shell";
 import { db } from "@/db";
 import { myUpcomingShifts } from "@/lib/queries";
 import { fmtDateTime, fmtTime, money, paidHours, weekRange } from "@/lib/dates";
-import { addAvailability, claimShift, removeAvailability } from "@/actions/schedule";
+import { claimShift } from "@/actions/schedule";
 import { cancelSwap, offerSwap, takeSwap } from "@/actions/swaps";
 
-const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const mins = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 export default async function ShiftsPage() {
   const viewer = await requireViewer();
@@ -19,7 +17,6 @@ export default async function ShiftsPage() {
     orderBy: (s, { asc }) => asc(s.startsAt),
     limit: 20,
   });
-  const avail = await db.query.availability.findMany({ where: (a, { eq }) => eq(a.userId, viewer.id), orderBy: (a, { asc }) => [asc(a.weekday), asc(a.startMin)] });
   const { start } = weekRange(new Date());
   const since = new Date(start.getTime() - 7 * 86400000);
   const entries = await db.query.timeEntries.findMany({ where: (t, { and, eq, gte }) => and(eq(t.userId, viewer.id), gte(t.clockIn, since)), orderBy: (t, { desc }) => desc(t.clockIn) });
@@ -36,7 +33,7 @@ export default async function ShiftsPage() {
   shifts.forEach((s) => { const k = s.startsAt.toDateString(); byDay.set(k, [...(byDay.get(k) ?? []), s]); });
 
   return (
-    <AppShell viewer={viewer} active="/app/shifts" title="My shifts">
+    <AppShell viewer={viewer} active="/app/shifts" title="My shifts" subtitle="Schedule, open shifts, hours">
       <Card title="Coming up">
         {shifts.length === 0 ? <p className="text-sm text-[#7a6a5c]">Nothing scheduled yet.</p> : (
           <ul className="divide-y divide-[var(--line)]">
@@ -91,25 +88,11 @@ export default async function ShiftsPage() {
         )}
       </Card>
 
-      <Card title="This pay period">
+      <Card title="My hours">
         <div className="flex justify-between text-sm"><span>Hours (last 2 weeks)</span><b>{hours.toFixed(1)} h</b></div>
         <div className="flex justify-between text-sm"><span>Tips declared</span><b>{money(tips)}</b></div>
       </Card>
 
-      <Card title="When I can work">
-        <ul className="text-sm space-y-1 mb-3">
-          {avail.map((a) => (
-            <li key={a.id} className="flex justify-between items-center"><span>{weekdays[a.weekday]} {mins(a.startMin)}–{mins(a.endMin)}</span><form action={removeAvailability}><input type="hidden" name="id" value={a.id} /><button className="btn-secondary btn-sm">✕</button></form></li>
-          ))}
-          {avail.length === 0 && <li className="text-[#7a6a5c]">Not set — add the days and times you can work so your manager schedules you right.</li>}
-        </ul>
-        <form action={addAvailability} className="grid grid-cols-3 gap-2 items-end">
-          <div><label className="label">Day</label><select name="weekday" className="input">{weekdays.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></div>
-          <div><label className="label">From</label><input name="start" type="time" className="input" defaultValue="09:00" /></div>
-          <div><label className="label">To</label><input name="end" type="time" className="input" defaultValue="17:00" /></div>
-          <div className="col-span-3"><button className="btn-secondary w-full">Add</button></div>
-        </form>
-      </Card>
     </AppShell>
   );
 }

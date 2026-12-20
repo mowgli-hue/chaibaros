@@ -1658,3 +1658,41 @@ export const bankTransactionsRelations = relations(bankTransactions, ({ one }) =
 
 export type BankTransaction = typeof bankTransactions.$inferSelect;
 export type BankCategory = (typeof bankCategoryEnum.enumValues)[number];
+
+// ---------------------------------------------------------------------------
+// Problems / issues — "the grinder isn't working". Anyone at a store can report;
+// managers + owners of that store are notified and work it to resolved.
+// ---------------------------------------------------------------------------
+export const issueStatusEnum = pgEnum("issue_status", ["open", "in_progress", "resolved"]);
+export const issuePriorityEnum = pgEnum("issue_priority", ["normal", "urgent"]);
+export const issueCategoryEnum = pgEnum("issue_category", ["equipment", "supplies", "staffing", "customer", "safety", "cleaning", "other"]);
+
+export const issues = pgTable(
+  "issues",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    locationId: text("location_id").notNull().references(() => locations.id, { onDelete: "cascade" }),
+    reportedBy: text("reported_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+    category: issueCategoryEnum("category").notNull().default("other"),
+    priority: issuePriorityEnum("priority").notNull().default("normal"),
+    status: issueStatusEnum("status").notNull().default("open"),
+    title: text("title").notNull(),
+    details: text("details"),
+    assignedTo: text("assigned_to").references(() => users.id, { onDelete: "set null" }),
+    resolvedBy: text("resolved_by").references(() => users.id, { onDelete: "set null" }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolutionNote: text("resolution_note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("issues_location_status_idx").on(t.locationId, t.status), index("issues_reporter_idx").on(t.reportedBy)],
+);
+
+export const issuesRelations = relations(issues, ({ one }) => ({
+  location: one(locations, { fields: [issues.locationId], references: [locations.id] }),
+  reporter: one(users, { fields: [issues.reportedBy], references: [users.id], relationName: "issue_reporter" }),
+  assignee: one(users, { fields: [issues.assignedTo], references: [users.id], relationName: "issue_assignee" }),
+}));
+
+export type Issue = typeof issues.$inferSelect;
+export type IssueCategory = (typeof issueCategoryEnum.enumValues)[number];

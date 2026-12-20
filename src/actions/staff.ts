@@ -192,3 +192,49 @@ export async function listStaffForLocations(locationIds: string[]) {
     .leftJoin(employeeProfiles, eq(employeeProfiles.userId, users.id))
     .where(inArray(memberships.locationId, locationIds));
 }
+
+// ---------------------------------------------------------------------------
+// Add a team member directly — name + mobile + PIN. No email needed; they sign
+// in to the employee app with mobile + PIN. Email can be added later for the
+// admin web.
+// ---------------------------------------------------------------------------
+const memberSchema = z.object({
+  name: z.string().trim().min(1),
+  phone: z.string().trim().min(7),
+  email: z.string().trim().email().optional().or(z.literal("")),
+  pin: z.string().regex(/^\d{4,6}$/, "PIN must be 4–6 digits"),
+  role: z.enum(["manager", "shift_lead", "staff"]),
+  position: z.string().trim().optional(),
+  locationIds: z.array(z.string()).min(1),
+  hourlyRate: z.coerce.number().min(0).optional(),
+});
+
+export async function addTeamMember(formData: FormData) {
+  const viewer = await requireViewer();
+  const d = memberSchema.parse({
+    name: formData.get("name"),
+    phone: formData.get("phone"),
+    email: formData.get("email") || "",
+    pin: formData.get("pin"),
+    role: formData.get("role"),
+    position: formData.get("position") || undefined,
+    locationIds: formData.getAll("locationIds").map(String),
+    hourlyRate: formData.get("hourlyRate") || undefined,
+  });
+  d.locationIds.forEach((id) => assertManage(viewer, id));
+  const { normalizePhone } = await import("@/lib/orders");
+  const phone = normalizePhone(d.phone);
+  const email = d.email ? d.email.toLowerCase() : null;
+
+  const existing = await db.query.users.findFirst({ where: (u, { or, eq }) => (email ? or(eq(u.phone, phone), eq(u.email, email)) : eq(u.phone, phone)) });
+  if (existing) throw new Error(`${existing.name ?? "Someone"} already has this ${existing.phone === phone ? "mobile number" : "email"}. Add them to the store from their row instead.`);
+
+  const [loc] = await db.select().from(locations).where(eq(locations.id, d.locationIds[0]));
+  const [user] = await db.insert(users).values({ name: d.name, phone, email, emailVerified: email ? new Date() : null, pinHash: await bcrypt.hash(d.pin, 10) }).returning();
+  await db.insert(memberships).values(d.locationIds.map((locationId) => ({ userId: user.id, role: d.role, locationId })));
+  await db.insert(employeeProfiles).values({ userId: user.id, organizationId: loc.organizationId, position: d.position ?? null, hourlyRateCents: d.hourlyRate != null ? Math.round(d.hourlyRate * 100) : null, startDate: new Date() });
+  await assignEmployeeNumber(user.id, loc.organizationId);
+  await db.insert(auditLog).values({ actorId: viewer.id, locationId: d.locationIds[0], entity: "user", entityId: user.id, action: "create", diff: { role: d.role, via: "phone+pin" } });
+  revalidatePath("/staff");
+  revalidatePath("/team");
+}

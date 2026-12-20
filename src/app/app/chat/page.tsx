@@ -14,12 +14,11 @@ const ICON: Record<string, string> = { announcements: "📣", store: "🏪", man
 export default async function ChatList() {
   const viewer = await requireViewer();
   const channels = await channelsFor(viewer);
-  const unread = channels.reduce((a, c) => a + c.unread, 0);
   const teammates = viewer.locations.length
     ? await db.selectDistinct({ id: users.id, name: users.name }).from(memberships).innerJoin(users, eq(users.id, memberships.userId)).where(inArray(memberships.locationId, viewer.locations.map((l) => l.id)))
     : [];
   return (
-    <AppShell viewer={viewer} active="/app/chat" title="Team chat" unreadChat={unread}>
+    <AppShell viewer={viewer} active="/app/chat" title="Team chat">
       <AutoRefresh seconds={15} />
       <ul className="space-y-2">
         {channels.map((c) => (

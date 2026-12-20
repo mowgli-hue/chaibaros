@@ -1,70 +1,81 @@
 import Link from "next/link";
 import { requireViewer } from "@/lib/access";
-import { AppShell, Card } from "@/components/app/shell";
+import { AppShell, Card, Chip } from "@/components/app/shell";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { Badge } from "@/components/shell";
+import { StorePicker } from "@/components/app/store-picker";
 import { myUpcomingShifts, openClockEntry } from "@/lib/queries";
-import { channelsFor } from "@/lib/chat";
-import { modulesFor } from "@/lib/training";
 import { fmtDateTime, fmtTime } from "@/lib/dates";
-import { clockIn, clockOut } from "@/actions/schedule";
-import { db } from "@/db";
-import { desc, eq, inArray, and, isNull } from "drizzle-orm";
-import { chatMessages, chatChannels, users } from "@/db/schema";
+import { appClockIn, appClockOut } from "@/actions/staff-app";
+
+function elapsed(from: Date) {
+  const m = Math.max(0, Math.round((Date.now() - from.getTime()) / 60000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
+}
 
 export default async function AppHome() {
   const viewer = await requireViewer();
-  const [shifts, open, channels, modules] = await Promise.all([myUpcomingShifts(viewer.id, 3), openClockEntry(viewer.id), channelsFor(viewer), modulesFor(viewer)]);
-  const unread = channels.reduce((a, c) => a + c.unread, 0);
-  const annIds = channels.filter((c) => c.kind === "announcements").map((c) => c.id);
-  const latest = annIds.length
-    ? (await db.select({ m: chatMessages, author: users.name, channel: chatChannels.name }).from(chatMessages).innerJoin(chatChannels, eq(chatChannels.id, chatMessages.channelId)).leftJoin(users, eq(users.id, chatMessages.authorId)).where(and(inArray(chatMessages.channelId, annIds), isNull(chatMessages.deletedAt))).orderBy(desc(chatMessages.createdAt)).limit(2))
-    : [];
-  const due = modules.filter((m) => m.required && m.status !== "passed");
+  const [shifts, open] = await Promise.all([myUpcomingShifts(viewer.id, 3), openClockEntry(viewer.id)]);
+  const now = new Date();
+  const todayShift = shifts.find((s) => s.startsAt.toDateString() === now.toDateString());
   const next = shifts[0];
-  const todayShift = shifts.find((s) => s.startsAt.toDateString() === new Date().toDateString());
+  const defaultStore = todayShift?.locationId ?? next?.locationId ?? viewer.locations[0]?.id;
+  const since = open ? elapsed(open.clockIn) : "";
 
   return (
-    <AppShell viewer={viewer} active="/app" unreadChat={unread}>
-      <AutoRefresh seconds={30} />
-      <Card className={open ? "!bg-green-50 !border-green-200" : ""}>
-        {open ? (
-          <form action={clockOut} className="space-y-3">
-            <div className="text-sm">On the clock at <b>{open.location.name}</b> since <b>{fmtTime(open.clockIn)}</b></div>
-            <div className="grid grid-cols-2 gap-2">
-              <div><label className="label">Break (min)</label><input name="breakMin" type="number" inputMode="numeric" className="input" defaultValue={30} /></div>
-              <div><label className="label">Cash tips $</label><input name="tips" type="number" step="0.01" inputMode="decimal" className="input" defaultValue={0} /></div>
-            </div>
-            <button className="btn-danger w-full !py-4 !text-base">Clock out</button>
-          </form>
-        ) : (
-          <form action={clockIn} className="space-y-3">
-            <div className="text-sm">{todayShift ? <>Today: <b>{fmtTime(todayShift.startsAt)}–{fmtTime(todayShift.endsAt)}</b> at {todayShift.location.name}</> : next ? <>Next shift: <b>{fmtDateTime(next.startsAt)}</b> at {next.location.name}</> : "No shift scheduled — check open shifts."}</div>
-            <div><label className="label">Store</label>
-              <select name="locationId" className="input" defaultValue={todayShift?.locationId ?? next?.locationId ?? viewer.locations[0]?.id}>{viewer.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
-            </div>
-            <button className="btn-primary w-full !py-4 !text-base">Clock in</button>
-          </form>
-        )}
-      </Card>
+    <AppShell viewer={viewer} active="/app" subtitle={now.toLocaleDateString("en-CA", { weekday: "long", day: "numeric", month: "long" })}>
+      <AutoRefresh seconds={60} />
 
-      {latest.length > 0 && (
-        <Card title="Announcements">
-          <ul className="space-y-2">
-            {latest.map(({ m, author, channel }) => (
-              <li key={m.id} className="text-sm"><Link href={`/app/chat/${m.channelId}`} className="block"><div className="text-xs text-[#7a6a5c]">{author} · {fmtDateTime(m.createdAt)} · {channel}</div><div className="line-clamp-3">{m.body}</div>{m.requiresAck && <Badge tone="warn">needs your OK</Badge>}</Link></li>
-            ))}
-          </ul>
-        </Card>
+      {open ? (
+        <section className="rounded-2xl bg-[#1f6b3a] text-white p-5">
+          <div className="text-[13px] uppercase tracking-wide opacity-80">On the clock</div>
+          <div className="text-[28px] font-semibold leading-tight mt-1">{open.location.name}</div>
+          <div className="text-[15px] opacity-90 mt-1">Since {fmtTime(open.clockIn)} · {since}</div>
+          <form action={appClockOut} className="mt-5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <label className="text-[15px]" htmlFor="breakMin">Break taken</label>
+              <select id="breakMin" name="breakMin" defaultValue="30" className="rounded-lg bg-white/15 border border-white/30 px-3 py-2 text-[15px] text-white [&>option]:text-black">
+                <option value="0">None</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option>
+              </select>
+            </div>
+            <button className="w-full rounded-xl bg-white text-[#1f6b3a] text-[18px] font-semibold py-4">Clock out</button>
+          </form>
+        </section>
+      ) : (
+        <form action={appClockIn} className="rounded-2xl border border-[#e9e2d8] bg-white p-5 space-y-4">
+          <div>
+            <div className="text-[13px] uppercase tracking-wide text-[#8a7a6c]">Where are you working?</div>
+            <StorePicker stores={viewer.locations.map((l) => ({ id: l.id, name: l.name, city: l.city }))} defaultId={defaultStore} />
+          </div>
+          <div className="text-[15px] text-[#6b5b4d]">
+            {todayShift ? <>Today&apos;s shift: <b className="text-[#1f1a16]">{fmtTime(todayShift.startsAt)}–{fmtTime(todayShift.endsAt)}</b> at {todayShift.location.name}</> : next ? <>Next shift: <b className="text-[#1f1a16]">{fmtDateTime(next.startsAt)}</b></> : "No shift scheduled today."}
+          </div>
+          <button className="w-full rounded-xl bg-[#5b3a1e] text-white text-[18px] font-semibold py-4">Clock in</button>
+        </form>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Link href="/app/shifts" className="card !p-4"><div className="text-xs uppercase tracking-wide text-[#7a6a5c]">Upcoming shifts</div><div className="text-2xl font-semibold">{shifts.length}</div><div className="text-xs text-[#7a6a5c]">{next ? fmtDateTime(next.startsAt) : "none"}</div></Link>
-        <Link href="/app/chat" className="card !p-4"><div className="text-xs uppercase tracking-wide text-[#7a6a5c]">Unread messages</div><div className="text-2xl font-semibold">{unread}</div><div className="text-xs text-[#7a6a5c]">{channels.length} channels</div></Link>
-        <Link href="/app/learn" className="card !p-4"><div className="text-xs uppercase tracking-wide text-[#7a6a5c]">Training due</div><div className={`text-2xl font-semibold ${due.length ? "text-amber-700" : ""}`}>{due.length}</div><div className="text-xs text-[#7a6a5c]">{modules.filter((m) => m.status === "passed").length} completed</div></Link>
-        <Link href="/app/me" className="card !p-4"><div className="text-xs uppercase tracking-wide text-[#7a6a5c]">My ID</div><div className="text-2xl font-semibold">{viewer.name?.split(" ")[0]}</div><div className="text-xs text-[#7a6a5c]">{viewer.locations.map((l) => l.role.replace("_", " ")).filter((v, i, a) => a.indexOf(v) === i).join(", ")}</div></Link>
-      </div>
+      <Card title="Coming up">
+        {shifts.length === 0 ? (
+          <p className="text-[15px] text-[#6b5b4d]">No shifts yet. Your manager adds them; check back here.</p>
+        ) : (
+          <ul className="divide-y divide-[#f0eae2]">
+            {shifts.map((s) => (
+              <li key={s.id} className="py-2.5 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[16px] font-medium">{fmtDateTime(s.startsAt).replace(/,.*$/, "")} · {fmtTime(s.startsAt)}–{fmtTime(s.endsAt)}</div>
+                  <div className="text-[13px] text-[#8a7a6c]">{s.location.name}{s.position ? ` · ${s.position}` : ""}</div>
+                </div>
+                {s.status === "open" && <Chip tone="info">open</Chip>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link href="/app/shifts" className="block mt-3 text-[15px] font-medium text-[#5b3a1e]">All shifts →</Link>
+      </Card>
 
+      <Link href="/app/report" className="block rounded-2xl border border-[#e9e2d8] bg-white p-4">
+        <div className="text-[16px] font-medium">Something not working?</div>
+        <div className="text-[14px] text-[#8a7a6c]">Report a problem — your manager is notified right away.</div>
+      </Link>
     </AppShell>
   );
 }

@@ -1,9 +1,11 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
-import { locations, memberships, type Location, type Role } from "@/db/schema";
+import { locations, memberships, users, type Location, type Role } from "@/db/schema";
+import { STAFF_COOKIE, userFromStaffToken } from "./staff-session";
 
 export type Viewer = {
   id: string;
@@ -21,6 +23,8 @@ export type Viewer = {
   organizationIds: string[];
   isFranchisor: boolean;
   isOwner: boolean;
+  /** "session" = email magic-link (admin web); "staff" = phone + PIN cookie (employee app). */
+  authKind: "session" | "staff";
 };
 
 const RANK: Record<Role, number> = {
@@ -34,12 +38,37 @@ const RANK: Record<Role, number> = {
 /** Current signed-in person with resolved scope. Redirects to /login when signed out. */
 export const requireViewer = cache(async (): Promise<Viewer> => {
   const session = await auth();
-  if (!session?.user?.id) redirect("/login");
-  const viewer = await loadViewer(session.user.id, session.user.name ?? null, session.user.email ?? null);
-  if (!viewer) redirect("/login");
-  if (viewer.memberships.length === 0) redirect("/onboarding");
-  return viewer;
+  if (session?.user?.id) {
+    const viewer = await loadViewer(session.user.id, session.user.name ?? null, session.user.email ?? null);
+    if (viewer.memberships.length === 0) redirect("/onboarding");
+    return viewer;
+  }
+  // Employee app: phone + PIN cookie session.
+  const staffCookie = (await cookies()).get(STAFF_COOKIE)?.value;
+  if (staffCookie) {
+    const u = await userFromStaffToken(staffCookie);
+    if (u) {
+      const viewer = await loadViewer(u.id, u.name, u.email);
+      viewer.authKind = "staff";
+      return viewer;
+    }
+    redirect("/app/login");
+  }
+  redirect("/login");
 });
+
+/** Admin web pages: an email-session only. Staff-cookie users are sent to the employee app. */
+export async function requireAdminViewer(): Promise<Viewer> {
+  const v = await requireViewer();
+  if (v.authKind === "staff") redirect("/app");
+  return v;
+}
+
+/** The current user's row (for pages that need phone/PIN state). */
+export async function currentUser(viewer: Viewer) {
+  const [u] = await db.select().from(users).where(eq(users.id, viewer.id));
+  return u;
+}
 
 export async function loadViewer(userId: string, name: string | null, email: string | null) {
   const rows = await db
@@ -90,6 +119,7 @@ export async function loadViewer(userId: string, name: string | null, email: str
     ],
     isFranchisor: brandIds.length > 0,
     isOwner: organizationIds.length > 0,
+    authKind: "session",
   };
   return viewer;
 }

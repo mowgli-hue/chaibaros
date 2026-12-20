@@ -2,7 +2,9 @@ import QRCode from "qrcode";
 import { eq } from "drizzle-orm";
 import { signOut } from "@/auth";
 import { requireViewer } from "@/lib/access";
+import Link from "next/link";
 import { AppShell, Card } from "@/components/app/shell";
+import { staffLogout } from "@/actions/staff-app";
 import { Badge } from "@/components/shell";
 import { Pwa } from "@/components/app/pwa";
 import { db } from "@/db";
@@ -25,7 +27,7 @@ export default async function MePage() {
   const roleLabel = [...new Set(viewer.locations.map((l) => l.role.replace("_", " ")))].join(" · ");
 
   return (
-    <AppShell viewer={viewer} active="/app/me" title="My ID">
+    <AppShell viewer={viewer} active="/app/me" title="Me" subtitle="Your ID, PIN and settings">
       <div className="card !p-0 overflow-hidden">
         <div className="bg-[var(--chai)] text-white px-5 pt-5 pb-4">
           <div className="text-[11px] uppercase tracking-widest opacity-70">The Chai Bar · Team member</div>
@@ -40,7 +42,7 @@ export default async function MePage() {
             <div><span className="text-[#7a6a5c] text-xs uppercase tracking-wide block">Since</span>{profile?.startDate ? profile.startDate.toLocaleDateString("en-CA") : "—"}</div>
           </div>
         </div>
-        <div className="px-5 pb-4 text-[11px] text-[#7a6a5c]">Show this to a manager to verify you; the QR is your staff ID. Your PIN is for the store iPad.</div>
+        <div className="px-5 pb-4 text-[12px] text-[#7a6a5c]">This is your staff ID. Your PIN signs you in here and on the store iPad.</div>
       </div>
 
       <Card title="Notifications & install">
@@ -58,16 +60,27 @@ export default async function MePage() {
         </form>
       </Card>
 
-      <Card title="Store PIN">
+      <Card title="More">
+        <div className="grid grid-cols-2 gap-2 text-[15px]">
+          <Link href="/app/chat" className="rounded-xl border border-[#e2d9cd] px-3 py-3 font-medium">Team chat</Link>
+          <Link href="/app/learn" className="rounded-xl border border-[#e2d9cd] px-3 py-3 font-medium">Training</Link>
+        </div>
+      </Card>
+
+      <Card title="My PIN">
         <form action={setPin} className="flex gap-2 items-end">
           <div className="flex-1"><label className="label">{me.pinHash ? "Change PIN" : "Set PIN"}</label><input name="pin" inputMode="numeric" pattern="\d{4,6}" className="input" placeholder="4–6 digits" required /></div>
           <button className="btn-secondary">Save</button>
         </form>
-        {!me.pinHash && <p className="text-xs text-amber-800 mt-2"><Badge tone="warn">no PIN</Badge> You need a PIN to punch on the store iPad.</p>}
+        {!me.pinHash && <p className="text-xs text-amber-800 mt-2"><Badge tone="warn">no PIN</Badge> Set a PIN so you can sign in on your phone and the store iPad.</p>}
       </Card>
 
-      <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}><button className="btn-secondary w-full">Sign out</button></form>
-      <p className="text-center text-[11px] text-[#7a6a5c]">{viewer.email}</p>
+      {viewer.authKind === "staff" ? (
+        <form action={staffLogout}><button className="btn-secondary w-full">Sign out</button></form>
+      ) : (
+        <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}><button className="btn-secondary w-full">Sign out</button></form>
+      )}
+      <p className="text-center text-[12px] text-[#7a6a5c]">{me.phone ?? viewer.email}</p>
     </AppShell>
   );
 }

@@ -3,9 +3,11 @@ import { signOut } from "@/auth";
 import { env } from "@/lib/env";
 import type { Viewer } from "@/lib/access";
 import { LocationPicker } from "./location-picker";
+import { openIssueCount } from "@/lib/issues";
 
 const nav = [
   { href: "/dashboard", label: "Dashboard", min: "staff" },
+  { href: "/issues", label: "Problems", min: "shift_lead" },
   { href: "/orders", label: "Orders", min: "staff" },
   { href: "/me", label: "My shifts", min: "staff" },
   { href: "/schedule", label: "Schedule", min: "shift_lead" },
@@ -31,7 +33,8 @@ const nav = [
 
 const rank = { staff: 1, shift_lead: 2, manager: 3, owner: 4, franchisor: 5 } as const;
 
-export function Shell({ viewer, locationId, children }: { viewer: Viewer; locationId: string | null; children: React.ReactNode }) {
+export async function Shell({ viewer, locationId, children }: { viewer: Viewer; locationId: string | null; children: React.ReactNode }) {
+  const openProblems = await openIssueCount(viewer.locations.filter((l) => rank[l.role] >= rank.shift_lead).map((l) => l.id));
   const best = Math.max(
     viewer.isFranchisor ? rank.franchisor : 0,
     viewer.isOwner ? rank.owner : 0,
@@ -46,7 +49,7 @@ export function Shell({ viewer, locationId, children }: { viewer: Viewer; locati
           <nav className="flex flex-wrap gap-0.5">
             {nav.filter((n) => best >= rank[n.min]).map((n) => (
               <Link key={n.href} href={`${n.href}${n.href === "/brand" || n.href === "/locations" || n.href === "/bank" || n.href.startsWith("/app") ? "" : q}`} className="px-3 py-1.5 rounded-lg text-sm hover:bg-[#f3eee6] whitespace-nowrap">
-                {n.label}
+                {n.label}{n.href === "/issues" && openProblems > 0 && <span className="ml-1.5 inline-block rounded-full bg-red-600 text-white text-[10px] px-1.5 leading-4 align-middle">{openProblems}</span>}
               </Link>
             ))}
           </nav>
@@ -64,7 +67,7 @@ export function Shell({ viewer, locationId, children }: { viewer: Viewer; locati
   );
 }
 
-export function PageTitle({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
+export function PageTitle({ title, subtitle, actions }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 mb-5">
       <div>

@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { requireViewer, pickLocation, canManage, canSeePay } from "@/lib/access";
 import { Shell, PageTitle, Badge } from "@/components/shell";
-import { createInvite, deactivateUser, listStaffForLocations, removeFromLocation, resendInvite, setPin, updateMember } from "@/actions/staff";
+import { addTeamMember, createInvite, deactivateUser, listStaffForLocations, removeFromLocation, resendInvite, setPin, updateMember } from "@/actions/staff";
 import { db } from "@/db";
 import { money } from "@/lib/dates";
+import { env } from "@/lib/env";
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ location?: string }> }) {
   const viewer = await requireViewer();
@@ -21,11 +22,41 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 
   return (
     <Shell viewer={viewer} locationId={active.id}>
-      <PageTitle title={`Staff · ${active.name}`} subtitle="Invite by email. Each person gets a sign-in link, sets a PIN for the store iPad, and sees only their own shifts, hours and tips." />
+      <PageTitle title={`Staff · ${active.name}`} subtitle={<>Add people with mobile + PIN; they sign in at <b>{env.appUrl.replace(/^https?:\/\//, "")}/app</b> on their phone to clock in, see shifts, set availability and report problems. Email invites are for managers who need the admin web.</>} />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <form action={createInvite} className="card space-y-3">
-          <h2 className="font-semibold">Invite someone</h2>
+        <form action={addTeamMember} className="card space-y-3">
+          <h2 className="font-semibold">Add team member</h2>
+          <div><label className="label">Full name</label><input name="name" className="input" required /></div>
+          <div><label className="label">Mobile</label><input name="phone" type="tel" className="input" placeholder="604 555 0123" required /></div>
+          <div className="grid grid-cols-2 gap-2">
+            <div><label className="label">PIN (4–6 digits)</label><input name="pin" inputMode="numeric" pattern="\d{4,6}" className="input" required /></div>
+            <div><label className="label">Position</label><input name="position" className="input" placeholder="Barista" /></div>
+          </div>
+          <div><label className="label">Role</label>
+            <select name="role" className="input" defaultValue="staff">
+              <option value="staff">Staff (barista / kitchen)</option>
+              <option value="shift_lead">Shift lead</option>
+              <option value="manager">Manager</option>
+            </select>
+          </div>
+          {showPay && <div><label className="label">Hourly rate (CAD)</label><input name="hourlyRate" type="number" step="0.25" className="input" placeholder="17.85" /></div>}
+          <div><label className="label">Email (optional)</label><input name="email" type="email" className="input" placeholder="for managers who use the web" /></div>
+          <div>
+            <label className="label">Stores</label>
+            <div className="space-y-1 text-sm">
+              {myManaged.map((l) => (
+                <label key={l.id} className="flex items-center gap-2"><input type="checkbox" name="locationIds" value={l.id} defaultChecked={l.id === active.id} /> {l.name}</label>
+              ))}
+            </div>
+          </div>
+          <button className="btn-primary w-full">Add to team</button>
+          <p className="text-xs text-[#7a6a5c]">Tell them their PIN in person. They can change it under Me in the app.</p>
+        </form>
+
+        <details className="card lg:col-span-3 order-last">
+          <summary className="font-semibold cursor-pointer">Invite by email instead (sends a sign-in link)</summary>
+        <form action={createInvite} className="space-y-3 mt-3 max-w-md">
           <div><label className="label">Name</label><input name="name" className="input" required /></div>
           <div><label className="label">Email</label><input name="email" type="email" className="input" required /></div>
           <div><label className="label">Role</label>
@@ -47,6 +78,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           </div>
           <button className="btn-primary w-full">Send invite</button>
         </form>
+        </details>
 
         <div className="card lg:col-span-2 overflow-x-auto">
           <h2 className="font-semibold mb-3">Team · {rows.length}</h2>

@@ -93,6 +93,25 @@ npm run dev
 Dev reset: `DATABASE_URL=… ./scripts/reset-db.sh` (drops everything, migrates, seeds 4 stores, a chai menu and 14 days of orders).
 The seed prints a demo App Thru API client: key `cb_demo_appthru`, secret `sk_demo_appthru_000…`.
 
+
+## Employee app (`/app`) — phone + PIN
+
+Staff never need email. A manager adds them on **Staff → Add team member** (name, mobile, PIN, store, role);
+they open `https://<host>/app` on their phone, sign in with mobile + PIN (30-day cookie session, `staff_tokens`),
+and get five tabs:
+
+| Tab | What it does |
+|---|---|
+| **Clock** | Pick the store, Clock in / Clock out (break minutes on the way out). Today's / next shift shown. |
+| **Shifts** | Upcoming shifts, open shifts to pick up, cover requests, hours this period. |
+| **Availability** | Weekly "I can work" grid (day on/off + from/to) + a note. Replaces the old per-row editor. |
+| **Report** | Report a problem (category, title, details, urgent). Managers of the store + owners of the entity get push + email instantly; status (Open → Being handled → Resolved, with the manager's note) shows back to the reporter. |
+| **Me** | ID badge + QR, employee number, PIN change, notifications, sign out. Chat and Training live under "More". |
+
+Admin side: **Problems** (`/issues`) is the manager inbox — *I'm on it* / *Resolved* with a note / *Reopen*, per store or all stores,
+with an open-count badge in the nav. Staff-cookie sessions cannot open admin pages (`requireAdminViewer` sends them back to `/app`);
+`src/proxy.ts` sends signed-out visitors of `/app/*` to `/app/login` instead of the admin magic-link page.
+
 ## API quick reference
 
 ```
