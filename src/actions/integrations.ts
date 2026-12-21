@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -64,6 +65,7 @@ export async function runCloverSync(formData: FormData) {
   revalidatePath("/integrations");
   revalidatePath("/orders");
   revalidatePath("/dashboard");
+  redirect(`/integrations?location=${locationId}&msg=${encodeURIComponent(`Clover: fetched ${r.fetched} orders, imported ${r.imported}, skipped ${r.skipped} (open / unpaid)`)}`);
 }
 
 /** Create an API client for App Thru / Vlink / TiffinGo. Returns the secret once via the audit row shown on the page. */

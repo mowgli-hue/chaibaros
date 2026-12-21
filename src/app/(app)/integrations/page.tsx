@@ -7,7 +7,7 @@ import { fmtDateTime } from "@/lib/dates";
 import { connectClover, createApiClient, disconnectIntegration, revokeApiClient, runCloverImportMenu, runCloverSync } from "@/actions/integrations";
 import { env } from "@/lib/env";
 
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ location?: string }> }) {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ location?: string; msg?: string }> }) {
   const viewer = await requireViewer();
   const sp = await searchParams;
   const active = pickLocation(viewer, sp.location);
@@ -22,6 +22,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   return (
     <Shell viewer={viewer} locationId={active.id}>
       <PageTitle title={`Integrations · ${active.name}`} subtitle="Clover feed for this store, and API credentials for App Thru / Vlink / TiffinGo (brand-wide)." />
+      {sp.msg && <div className="card !py-2 text-sm border-green-200 bg-green-50 text-green-900">{sp.msg}</div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-semibold">Clover POS</h2>{clover ? <Badge tone={clover.status === "connected" ? "good" : clover.status === "error" ? "bad" : "neutral"}>{clover.status}</Badge> : <Badge>not connected</Badge>}</div>

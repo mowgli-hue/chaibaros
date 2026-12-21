@@ -135,12 +135,22 @@ export async function syncClover(locationId: string, backfillDays?: number) {
   const { li, cfg } = await cfgFor(locationId);
   const [loc] = await db.select().from(locations).where(eq(locations.id, locationId));
   const since = backfillDays ? Date.now() - backfillDays * 86400000 : li.cursor ? Number(li.cursor) : Date.now() - 24 * 3600 * 1000;
-  const path = `/orders?filter=modifiedTime>=${since}&expand=lineItems,payments,discounts,customers,refunds,lineItems.modifications&orderBy=modifiedTime%20ASC&limit=200`;
+  const expand = "lineItems,payments,discounts,customers,refunds,lineItems.modifications";
   let imported = 0;
   let skipped = 0;
+  let fetched = 0;
   let maxModified = since;
   try {
-    const res = await clover<{ elements: CloverOrder[] }>(cfg, path);
+    // Page through everything modified since `since` (Clover caps limit at 1000).
+    const all: CloverOrder[] = [];
+    for (let offset = 0, page = 0; page < 200; offset += 1000, page++) {
+      const path = `/orders?filter=${encodeURIComponent(`modifiedTime>=${since}`)}&expand=${expand}&orderBy=modifiedTime%20ASC&limit=1000&offset=${offset}`;
+      const r = await clover<{ elements: CloverOrder[] }>(cfg, path);
+      all.push(...(r.elements ?? []));
+      if (!r.elements || r.elements.length < 1000) break;
+    }
+    fetched = all.length;
+    const res = { elements: all };
     // Map Clover item ids → our item ids for this store.
     const links = await db.select().from(itemLocationSettings).where(eq(itemLocationSettings.locationId, locationId));
     const byClover = new Map(links.map((l) => [l.externalIds.clover, l.itemId]).filter(([k]) => k) as [string, string][]);
@@ -197,7 +207,7 @@ export async function syncClover(locationId: string, backfillDays?: number) {
     throw e;
   }
   void loc;
-  return { imported, skipped, cursor: maxModified };
+  return { fetched, imported, skipped, cursor: maxModified };
 }
 
 /** Best effort: mirror a sold-out toggle to Clover so the register matches. */
