@@ -51,7 +51,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
                   {required.map((k) => {
                     const c = mine.filter((c) => c.kind === k && !c.userId).sort((a, b) => (b.expiresAt?.getTime() ?? 0) - (a.expiresAt?.getTime() ?? 0))[0];
                     const [txt, tone] = status(c);
-                    return <td key={k}><Badge tone={tone}>{txt}</Badge>{c?.expiresAt && <div className="text-xs text-[#7a6a5c]">{fmtDate(c.expiresAt)}</div>}</td>;
+                    return <td key={k}><Badge tone={tone}>{txt}</Badge>{c?.expiresAt && <div className="text-xs text-[#6b7280]">{fmtDate(c.expiresAt)}</div>}</td>;
                   })}
                   <td>{validFs ? <Badge tone="good">{validFs} certified</Badge> : <Badge tone="bad">none on file</Badge>}</td>
                 </tr>

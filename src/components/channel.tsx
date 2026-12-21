@@ -11,7 +11,7 @@ export const CHANNEL_LABEL: Record<string, string> = {
 };
 
 const COLOR: Record<string, string> = {
-  counter: "bg-[#f3eee6] text-[#5b3a1e]",
+  counter: "bg-[#f3f4f6] text-[#5b3a1e]",
   clover: "bg-emerald-100 text-emerald-800",
   app_thru: "bg-amber-100 text-amber-900",
   vlink: "bg-orange-100 text-orange-800",

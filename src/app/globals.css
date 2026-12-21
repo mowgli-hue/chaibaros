@@ -1,16 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --chai: #5b3a1e;
-  --chai-dark: #4a2f18;
-  --chai-light: #f6f3ee;
+  --chai: #111827;
+  --chai-dark: #000000;
+  --chai-light: #f6f7f9;
   --card: #ffffff;
-  --line: #e8e2d9;
-  --muted: #7a6a5c;
+  --line: #e5e7eb;
+  --muted: #6b7280;
+  --accent: #5b3a1e;
 }
 
 html, body { height: 100%; }
-body { background: var(--chai-light); color: #1f1a16; }
+body { background: var(--chai-light); color: #111827; -webkit-font-smoothing: antialiased; }
 
 /* Buttons */
 .btn, .btn-primary, .btn-secondary, .btn-danger {
@@ -21,7 +22,7 @@ body { background: var(--chai-light); color: #1f1a16; }
 .btn-primary { background: var(--chai); color: #fff; }
 .btn-primary:hover { background: var(--chai-dark); }
 .btn-secondary { background: #fff; color: #1f1a16; border: 1px solid var(--line); }
-.btn-secondary:hover { background: #f3eee6; }
+.btn-secondary:hover { background: #f3f4f6; }
 .btn-danger { background: #dc2626; color: #fff; }
 .btn-danger:hover { background: #b91c1c; }
 .btn:disabled, .btn-primary:disabled, .btn-secondary:disabled, .btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -32,11 +33,11 @@ body { background: var(--chai-light); color: #1f1a16; }
   width: 100%; border-radius: 0.5rem; border: 1px solid var(--line); background: #fff;
   padding: 0.5rem 0.75rem; font-size: 0.875rem; outline: none;
 }
-.input:focus { box-shadow: 0 0 0 2px #c9a27a; }
+.input:focus { box-shadow: 0 0 0 2px #cbd5e1; }
 .label { display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 0.25rem; }
 
 /* Surfaces */
-.card { border-radius: 0.75rem; border: 1px solid var(--line); background: var(--card); padding: 1.25rem; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+.card { border-radius: 0.75rem; border: 1px solid var(--line); background: var(--card); padding: 1.25rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
 .table { width: 100%; font-size: 0.875rem; border-collapse: collapse; }
 .table th { text-align: left; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--line); padding: 0.5rem 0.75rem 0.5rem 0; }
 .table td { border-bottom: 1px solid var(--line); padding: 0.5rem 0.75rem 0.5rem 0; vertical-align: top; }

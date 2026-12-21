@@ -68,7 +68,7 @@ export default async function Timesheets({ searchParams }: { searchParams: Promi
             {[...people.entries()].map(([id, p]) => (
               <tr key={id}><td className="font-medium">{p.name}</td><td>{p.reg.toFixed(2)}</td><td>{p.ot.toFixed(2)}</td><td>{p.dt.toFixed(2)}</td><td>{money(p.tips)}</td>{showPay && <><td>{p.rate ? `${money(p.rate)}/h` : "—"}</td><td>{gross(p) != null ? money(gross(p)) : "—"}</td></>}</tr>
             ))}
-            {people.size === 0 && <tr><td colSpan={7} className="text-[#7a6a5c]">No punches in this period.</td></tr>}
+            {people.size === 0 && <tr><td colSpan={7} className="text-[#6b7280]">No punches in this period.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -89,7 +89,7 @@ export default async function Timesheets({ searchParams }: { searchParams: Promi
                     <input name="tips" type="number" step="0.01" className="input !w-24 !py-1" defaultValue={(r.e.declaredTipsCents / 100).toFixed(2)} />
                     <input name="editNote" className="input !w-48 !py-1" placeholder="reason for edit" defaultValue={r.e.editNote ?? ""} />
                     <button className="btn-secondary btn-sm">Save</button>
-                    {r.e.editedBy && <span className="text-xs text-[#7a6a5c]">edited</span>}
+                    {r.e.editedBy && <span className="text-xs text-[#6b7280]">edited</span>}
                     {!r.e.clockOut && <span className="text-xs text-green-700">on the clock since {fmtDateTime(r.e.clockIn)}</span>}
                   </form>
                 </td>

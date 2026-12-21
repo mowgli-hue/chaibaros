@@ -32,7 +32,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <tbody>
             {rows.map((c) => (
               <tr key={c.id}>
-                <td className="font-medium">{c.name ?? "—"}<div className="text-xs text-[#7a6a5c]">{c.phone}{c.email ? ` · ${c.email}` : ""}</div></td>
+                <td className="font-medium">{c.name ?? "—"}<div className="text-xs text-[#6b7280]">{c.phone}{c.email ? ` · ${c.email}` : ""}</div></td>
                 <td>{c.visits}</td><td>{money(c.lifetimeCents)}</td><td>{money(c.visits ? Math.round(c.lifetimeCents / c.visits) : 0)}</td>
                 <td className="text-xs">{fmtDate(c.firstSeenAt)}</td>
                 <td className="text-xs">{fmtDate(c.lastSeenAt)}{c.lastSeenAt.getTime() < lapsedCut && c.visits > 1 && <Badge tone="warn">lapsed</Badge>}</td>
@@ -42,7 +42,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 <td className="text-xs">{Object.keys(c.externalIds).join(", ")}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={8} className="text-[#7a6a5c]">No customers yet — they appear as orders come in with a phone or email.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={8} className="text-[#6b7280]">No customers yet — they appear as orders come in with a phone or email.</td></tr>}
           </tbody>
         </table>
       </div>

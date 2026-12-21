@@ -31,7 +31,7 @@ export default async function LocationsPage() {
             </div>
             <div><label className="label">Labour target % of sales</label><input name="labourTargetPct" type="number" step="0.5" className="input" defaultValue={l.labourTargetPct ?? "28"} /></div>
             <div><label className="label">Opens</label><input name="opensAt" type="time" className="input" defaultValue={l.opensAt} /></div>
-            <div><label className="label">Closes <span className="text-[#7a6a5c] font-normal">(after midnight is fine)</span></label><input name="closesAt" type="time" className="input" defaultValue={l.closesAt} /></div>
+            <div><label className="label">Closes <span className="text-[#6b7280] font-normal">(after midnight is fine)</span></label><input name="closesAt" type="time" className="input" defaultValue={l.closesAt} /></div>
             <div className="sm:col-span-2"><button className="btn-secondary">Save</button></div>
           </form>
         ))}

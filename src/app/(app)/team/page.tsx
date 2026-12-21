@@ -28,9 +28,9 @@ export default async function TeamIds({ searchParams }: { searchParams: Promise<
     return (
       <main className="p-6 bg-white grid grid-cols-3 gap-4 print:grid-cols-3">
         {people.map((p, i) => (
-          <div key={p.u.id} className="border border-[#e8e2d9] rounded-xl overflow-hidden break-inside-avoid">
+          <div key={p.u.id} className="border border-[#e5e7eb] rounded-xl overflow-hidden break-inside-avoid">
             <div className="bg-[#5b3a1e] text-white px-3 py-2"><div className="text-[9px] uppercase tracking-widest opacity-70">The Chai Bar · Team</div><div className="font-bold">{p.u.name}</div><div className="text-[11px] opacity-90">{p.p?.position ?? p.role.replace("_", " ")}</div></div>
-            <div className="p-3 flex gap-3 items-center"><div className="w-[90px] h-[90px] shrink-0 [&_svg]:w-full [&_svg]:h-full" dangerouslySetInnerHTML={{ __html: qrs[i] }} /><div className="text-xs"><div className="text-[9px] uppercase text-[#7a6a5c]">Employee #</div><div className="font-bold tracking-wider">{p.p?.employeeNumber ?? "—"}</div><div className="text-[9px] uppercase text-[#7a6a5c] mt-1">Store</div><div>{shown.find((l) => l.id === p.locationId)?.name}</div></div></div>
+            <div className="p-3 flex gap-3 items-center"><div className="w-[90px] h-[90px] shrink-0 [&_svg]:w-full [&_svg]:h-full" dangerouslySetInnerHTML={{ __html: qrs[i] }} /><div className="text-xs"><div className="text-[9px] uppercase text-[#6b7280]">Employee #</div><div className="font-bold tracking-wider">{p.p?.employeeNumber ?? "—"}</div><div className="text-[9px] uppercase text-[#6b7280] mt-1">Store</div><div>{shown.find((l) => l.id === p.locationId)?.name}</div></div></div>
           </div>
         ))}
       </main>
@@ -47,7 +47,7 @@ export default async function TeamIds({ searchParams }: { searchParams: Promise<
             {people.map((p) => (
               <tr key={p.u.id} className={p.u.active ? "" : "opacity-50"}>
                 <td className="font-mono font-semibold">{p.p?.employeeNumber ?? <Badge tone="warn">pending</Badge>}</td>
-                <td>{p.u.name}<div className="text-xs text-[#7a6a5c]">{p.u.email}</div></td>
+                <td>{p.u.name}<div className="text-xs text-[#6b7280]">{p.u.email}</div></td>
                 <td>{p.role.replace("_", " ")}</td>
                 <td>{rows.filter((r) => r.u.id === p.u.id).map((r) => shown.find((l) => l.id === r.locationId)?.name).filter(Boolean).join(", ")}</td>
                 <td>{p.u.phone ?? "—"}</td>

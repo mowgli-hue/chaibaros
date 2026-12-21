@@ -28,7 +28,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-semibold">Clover POS</h2>{clover ? <Badge tone={clover.status === "connected" ? "good" : clover.status === "error" ? "bad" : "neutral"}>{clover.status}</Badge> : <Badge>not connected</Badge>}</div>
-          <p className="text-xs text-[#7a6a5c]">Clover Dashboard → Setup → API Tokens → create a token with read access to Orders, Inventory, Payments, Customers (write on Inventory to mirror sold-outs). Merchant ID is in the dashboard URL.</p>
+          <p className="text-xs text-[#6b7280]">Clover Dashboard → Setup → API Tokens → create a token with read access to Orders, Inventory, Payments, Customers (write on Inventory to mirror sold-outs). Merchant ID is in the dashboard URL.</p>
           <form action={connectClover} className="space-y-2">
             <input type="hidden" name="locationId" value={active.id} />
             <div><label className="label">Merchant ID</label><input name="merchantId" className="input" defaultValue={cfg.merchantId ?? ""} required /></div>
@@ -39,7 +39,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           {clover && clover.status !== "disconnected" && (
             <div className="text-sm space-y-2 border-t border-[var(--line)] pt-3">
               {cfg.merchantName && <div>Merchant: <b>{cfg.merchantName}</b></div>}
-              <div className="text-xs text-[#7a6a5c]">Last sync: {clover.lastSyncAt ? fmtDateTime(clover.lastSyncAt) : "never"}{clover.lastError && <span className="text-red-700"> · {clover.lastError}</span>}</div>
+              <div className="text-xs text-[#6b7280]">Last sync: {clover.lastSyncAt ? fmtDateTime(clover.lastSyncAt) : "never"}{clover.lastError && <span className="text-red-700"> · {clover.lastError}</span>}</div>
               {(() => { const p = readProgress(cfg as Record<string, string>); if (!p) return null; const sinceD = new Date(p.sinceMs).toLocaleDateString("en-CA"); return (
                 <div className={`text-xs rounded-lg px-3 py-2 mt-2 ${p.error ? "bg-red-50 text-red-900" : p.running ? "bg-blue-50 text-blue-900" : "bg-green-50 text-green-900"}`}>
                   {p.running && <AutoRefresh seconds={5} />}
@@ -51,14 +51,14 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
                 <form action={runCloverSync} className="flex gap-1 items-center"><input type="hidden" name="locationId" value={active.id} /><input name="backfillDays" type="number" className="input !w-20 !py-1" defaultValue={90} /><button className="btn-secondary btn-sm">Backfill days</button></form>
                 <form action={disconnectIntegration}><input type="hidden" name="locationId" value={active.id} /><input type="hidden" name="provider" value="clover" /><button className="btn-secondary btn-sm">Disconnect</button></form>
               </div>
-              <p className="text-xs text-[#7a6a5c]">Automatic sync: point a cron at <code>{env.appUrl}/api/cron?secret=…</code> every 2–5 minutes (Vercel cron, Railway cron, or GitHub Actions).</p>
+              <p className="text-xs text-[#6b7280]">Automatic sync: point a cron at <code>{env.appUrl}/api/cron?secret=…</code> every 2–5 minutes (Vercel cron, Railway cron, or GitHub Actions).</p>
             </div>
           )}
         </div>
 
         <div className="card space-y-3">
           <h2 className="font-semibold">Delivery apps</h2>
-          <p className="text-sm text-[#7a6a5c]">Uber Eats, DoorDash and Skip connect two ways: direct Marketplace APIs (partner approval, 6–12 weeks each) or an aggregator bridge (Otter / Deliverect) that posts into <code>POST /api/v1/orders</code> using an API client below with channel set per app. The order model is identical either way.</p>
+          <p className="text-sm text-[#6b7280]">Uber Eats, DoorDash and Skip connect two ways: direct Marketplace APIs (partner approval, 6–12 weeks each) or an aggregator bridge (Otter / Deliverect) that posts into <code>POST /api/v1/orders</code> using an API client below with channel set per app. The order model is identical either way.</p>
           <ul className="text-sm space-y-1">
             <li><Badge tone="info">planned</Badge> Uber Eats Marketplace API — application filed by the brand once, every store switches on</li>
             <li><Badge tone="info">planned</Badge> DoorDash Marketplace API</li>
@@ -92,10 +92,10 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
                       <td>{c.active && <form action={revokeApiClient}><input type="hidden" name="id" value={c.id} /><button className="btn-secondary btn-sm">Revoke</button></form>}</td>
                     </tr>
                   ))}
-                  {clients.length === 0 && <tr><td colSpan={7} className="text-[#7a6a5c]">No API clients yet.</td></tr>}
+                  {clients.length === 0 && <tr><td colSpan={7} className="text-[#6b7280]">No API clients yet.</td></tr>}
                 </tbody>
               </table>
-              <details className="mt-3 text-xs text-[#7a6a5c]"><summary className="cursor-pointer">How App Thru signs a request</summary>
+              <details className="mt-3 text-xs text-[#6b7280]"><summary className="cursor-pointer">How App Thru signs a request</summary>
                 <pre className="mt-2 whitespace-pre-wrap">{`ts = unix seconds
 sig = HMAC_SHA256(secret, ts + "." + rawBody)   // GET: rawBody = ""
 headers: X-Api-Key: <keyId>, X-Timestamp: ts, X-Signature: sig
@@ -109,7 +109,7 @@ Webhooks out: X-Chaibar-Signature = HMAC_SHA256(secret, body), events order.rece
             <div className="card overflow-x-auto lg:col-span-2">
               <h2 className="font-semibold mb-2">Recent webhook deliveries</h2>
               <table className="table"><thead><tr><th>When</th><th>Event</th><th>URL</th><th>Attempts</th><th>Status</th></tr></thead>
-                <tbody>{deliveries.map((d) => <tr key={d.id}><td className="text-xs">{fmtDateTime(d.createdAt)}</td><td>{d.event}</td><td className="text-xs">{d.url}</td><td>{d.attempts}</td><td>{d.deliveredAt ? <Badge tone="good">delivered</Badge> : <Badge tone="warn">{d.lastError ?? "pending"}</Badge>}</td></tr>)}{deliveries.length === 0 && <tr><td colSpan={5} className="text-[#7a6a5c]">None yet.</td></tr>}</tbody></table>
+                <tbody>{deliveries.map((d) => <tr key={d.id}><td className="text-xs">{fmtDateTime(d.createdAt)}</td><td>{d.event}</td><td className="text-xs">{d.url}</td><td>{d.attempts}</td><td>{d.deliveredAt ? <Badge tone="good">delivered</Badge> : <Badge tone="warn">{d.lastError ?? "pending"}</Badge>}</td></tr>)}{deliveries.length === 0 && <tr><td colSpan={5} className="text-[#6b7280]">None yet.</td></tr>}</tbody></table>
             </div>
           </>
         )}

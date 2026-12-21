@@ -82,11 +82,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               const r = perLoc.get(l.id);
               return (
                 <tr key={l.id}>
-                  <td className="font-medium">{l.name}<div className="text-xs text-[#7a6a5c]">{l.city}, {l.province}</div></td>
+                  <td className="font-medium">{l.name}<div className="text-xs text-[#6b7280]">{l.city}, {l.province}</div></td>
                   <td>{r?.orders ?? 0}</td><td>{money(r?.gross ?? 0)}</td><td>{money(r?.gst ?? 0)}</td><td>{money(r?.pst ?? 0)}</td>
                   <td>{r?.gross ? `${Math.round((r.direct / r.gross) * 100)}%` : "—"}</td>
                   {channels.map((c) => <td key={c}>{money(r?.by[c] ?? 0)}</td>)}
-                  {viewer.isFranchisor && <><td className="font-medium">{money(Math.round(((r?.gross ?? 0) * royaltyPct(l.brandId)) / 100))} <span className="text-xs text-[#7a6a5c]">({royaltyPct(l.brandId)}%)</span></td><td>{money(Math.round(((r?.gross ?? 0) * adPct(l.brandId)) / 100))}</td></>}
+                  {viewer.isFranchisor && <><td className="font-medium">{money(Math.round(((r?.gross ?? 0) * royaltyPct(l.brandId)) / 100))} <span className="text-xs text-[#6b7280]">({royaltyPct(l.brandId)}%)</span></td><td>{money(Math.round(((r?.gross ?? 0) * adPct(l.brandId)) / 100))}</td></>}
                 </tr>
               );
             })}
@@ -100,7 +100,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           {daily.map((d) => (
             <div key={d.day} className="flex-1 flex flex-col items-center justify-end h-full" title={`${d.day}: ${money(d.gross)} · ${d.orders} orders`}>
               <div className="w-full rounded-t bg-[var(--chai)]" style={{ height: `${(d.gross / maxDay) * 100}%`, minHeight: d.gross ? 2 : 0 }} />
-              <div className="text-[9px] text-[#7a6a5c] mt-1">{format(new Date(d.day + "T12:00:00"), "d")}</div>
+              <div className="text-[9px] text-[#6b7280] mt-1">{format(new Date(d.day + "T12:00:00"), "d")}</div>
             </div>
           ))}
         </div>
@@ -110,5 +110,5 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="card !p-4"><div className="text-xs uppercase tracking-wide text-[#7a6a5c]">{label}</div><div className="text-2xl font-semibold">{value}</div></div>;
+  return <div className="card !p-4"><div className="text-xs uppercase tracking-wide text-[#6b7280]">{label}</div><div className="text-2xl font-semibold">{value}</div></div>;
 }

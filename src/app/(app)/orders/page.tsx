@@ -58,7 +58,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             const list = live.filter((o) => o.status === status);
             return (
               <div key={status} className="card !p-3 min-h-40">
-                <div className="flex items-center justify-between mb-2"><h2 className="font-semibold text-sm uppercase tracking-wide text-[#7a6a5c]">{label}</h2><span className="text-xs text-[#7a6a5c]">{list.length}</span></div>
+                <div className="flex items-center justify-between mb-2"><h2 className="font-semibold text-sm uppercase tracking-wide text-[#6b7280]">{label}</h2><span className="text-xs text-[#6b7280]">{list.length}</span></div>
                 <div className="space-y-2">
                   {list.map((o) => <Ticket key={o.id} o={o} />)}
                   {list.length === 0 && <div className="text-xs text-[#b5a898] py-6 text-center">—</div>}
@@ -72,7 +72,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <div className="grid gap-4 lg:grid-cols-3">
         <form action={createManualOrder} className="card space-y-3">
           <h2 className="font-semibold">Counter order</h2>
-          <p className="text-xs text-[#7a6a5c]">Quick entry for walk-ins at stores without Clover, or phone orders. Tax is computed per item.</p>
+          <p className="text-xs text-[#6b7280]">Quick entry for walk-ins at stores without Clover, or phone orders. Tax is computed per item.</p>
           <input type="hidden" name="locationId" value={active.id} />
           <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
             {menu.map(({ item, ov }) => {
@@ -82,11 +82,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   <input type="hidden" name="sku" value={item.sku} />
                   <input name="qty" type="number" min={0} defaultValue={0} className="input !w-16 !py-1" disabled={soldOut} />
                   <span className="flex-1">{item.name}{soldOut && <Badge tone="bad">sold out</Badge>}</span>
-                  <span className="text-[#7a6a5c]">{money(ov?.priceCents ?? item.priceCents)}</span>
+                  <span className="text-[#6b7280]">{money(ov?.priceCents ?? item.priceCents)}</span>
                 </label>
               );
             })}
-            {menu.length === 0 && <p className="text-sm text-[#7a6a5c]">No menu yet — add items under Menu or import from Clover.</p>}
+            {menu.length === 0 && <p className="text-sm text-[#6b7280]">No menu yet — add items under Menu or import from Clover.</p>}
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div><label className="label">Tender</label><select name="tender" className="input"><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option></select></div>
@@ -109,10 +109,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               {today.map((o) => (
                 <tr key={o.id}>
                   <td className="font-medium">#{o.number}</td>
-                  <td className="whitespace-nowrap">{fmtTime(o.placedAt)}{view === "history" && <div className="text-xs text-[#7a6a5c]">{o.placedAt.toLocaleDateString("en-CA")}</div>}</td>
+                  <td className="whitespace-nowrap">{fmtTime(o.placedAt)}{view === "history" && <div className="text-xs text-[#6b7280]">{o.placedAt.toLocaleDateString("en-CA")}</div>}</td>
                   <td><ChannelBadge channel={o.channel} /></td>
                   <td className="text-xs">{o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</td>
-                  <td className="text-xs">{o.customerName ?? ""}{o.customerPhone ? <div className="text-[#7a6a5c]">{o.customerPhone}</div> : null}</td>
+                  <td className="text-xs">{o.customerName ?? ""}{o.customerPhone ? <div className="text-[#6b7280]">{o.customerPhone}</div> : null}</td>
                   <td>{money(o.totalCents)}</td>
                   <td><Badge tone={o.status === "completed" ? "good" : o.status === "cancelled" ? "bad" : o.status === "refunded" ? "warn" : "info"}>{o.status}</Badge></td>
                   <td>
@@ -122,7 +122,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   </td>
                 </tr>
               ))}
-              {today.length === 0 && <tr><td colSpan={8} className="text-[#7a6a5c]">Nothing yet.</td></tr>}
+              {today.length === 0 && <tr><td colSpan={8} className="text-[#6b7280]">Nothing yet.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -141,14 +141,14 @@ function Ticket({ o }: { o: typeof orders.$inferSelect & { items: Array<{ id: st
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold">#{o.number}</span>
         <ChannelBadge channel={o.channel} />
-        <span className="text-xs text-[#7a6a5c] ml-auto">{ageMin}m</span>
+        <span className="text-xs text-[#6b7280] ml-auto">{ageMin}m</span>
       </div>
-      <div className="text-xs text-[#7a6a5c]">{o.fulfilment.replace("_", " ")}{o.customerName ? ` · ${o.customerName}` : ""}{o.requestedAt ? ` · for ${fmtTime(o.requestedAt)}` : ""}{o.readyBy ? ` · ready by ${fmtTime(o.readyBy)}` : ""}</div>
+      <div className="text-xs text-[#6b7280]">{o.fulfilment.replace("_", " ")}{o.customerName ? ` · ${o.customerName}` : ""}{o.requestedAt ? ` · for ${fmtTime(o.requestedAt)}` : ""}{o.readyBy ? ` · ready by ${fmtTime(o.readyBy)}` : ""}</div>
       <ul className="mt-1 space-y-0.5">
         {o.items.map((i) => (
           <li key={i.id} className="flex items-start gap-1">
             <form action={markItemDone}><input type="hidden" name="itemId" value={i.id} /><button className={`w-4 h-4 rounded border text-[10px] leading-none ${i.doneAt ? "bg-green-600 border-green-600 text-white" : "border-[#b5a898]"}`} title="mark item done">{i.doneAt ? "✓" : ""}</button></form>
-            <span className={i.doneAt ? "line-through text-[#7a6a5c]" : ""}><b>{i.qty}×</b> {i.name}{i.modifiers.length ? <span className="text-[#7a6a5c]"> · {i.modifiers.map((m) => m.name).join(", ")}</span> : null}{i.notes ? <span className="text-amber-800"> · {i.notes}</span> : null}</span>
+            <span className={i.doneAt ? "line-through text-[#6b7280]" : ""}><b>{i.qty}×</b> {i.name}{i.modifiers.length ? <span className="text-[#6b7280]"> · {i.modifiers.map((m) => m.name).join(", ")}</span> : null}{i.notes ? <span className="text-amber-800"> · {i.notes}</span> : null}</span>
           </li>
         ))}
       </ul>

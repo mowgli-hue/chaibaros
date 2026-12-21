@@ -38,10 +38,10 @@ export default async function MePage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="card lg:col-span-2">
           <h2 className="font-semibold mb-3">Upcoming</h2>
-          {shifts.length === 0 ? <p className="text-sm text-[#7a6a5c]">Nothing scheduled yet.</p> : (
+          {shifts.length === 0 ? <p className="text-sm text-[#6b7280]">Nothing scheduled yet.</p> : (
             <ul className="divide-y divide-[var(--line)] text-sm">
               {shifts.map((s) => (
-                <li key={s.id} className="py-2 flex justify-between"><span className="font-medium">{fmtDateTime(s.startsAt)} – {fmtTime(s.endsAt)}</span><span className="text-[#7a6a5c]">{s.location.name} · {s.position}{s.breakMin ? ` · ${s.breakMin}m break` : ""}</span></li>
+                <li key={s.id} className="py-2 flex justify-between"><span className="font-medium">{fmtDateTime(s.startsAt)} – {fmtTime(s.endsAt)}</span><span className="text-[#6b7280]">{s.location.name} · {s.position}{s.breakMin ? ` · ${s.breakMin}m break` : ""}</span></li>
               ))}
             </ul>
           )}
@@ -85,7 +85,7 @@ export default async function MePage() {
                 <form action={removeAvailability}><input type="hidden" name="id" value={a.id} /><button className="btn-secondary btn-sm">✕</button></form>
               </li>
             ))}
-            {avail.length === 0 && <li className="text-[#7a6a5c]">Not set — managers will assume you&apos;re flexible.</li>}
+            {avail.length === 0 && <li className="text-[#6b7280]">Not set — managers will assume you&apos;re flexible.</li>}
           </ul>
           <form action={addAvailability} className="grid grid-cols-3 gap-2 items-end">
             <div><label className="label">Day</label><select name="weekday" className="input">{weekdays.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></div>
@@ -97,13 +97,13 @@ export default async function MePage() {
 
         <div className="card lg:col-span-2">
           <h2 className="font-semibold mb-3">Open shifts you can claim</h2>
-          {openShifts.length === 0 ? <p className="text-sm text-[#7a6a5c]">None right now.</p> : (
+          {openShifts.length === 0 ? <p className="text-sm text-[#6b7280]">None right now.</p> : (
             <ul className="divide-y divide-[var(--line)] text-sm">
               {openShifts.map((s) => {
                 const claimed = s.claims.some((c) => c.userId === viewer.id);
                 return (
                   <li key={s.id} className="py-2 flex items-center justify-between gap-2">
-                    <span>{fmtDateTime(s.startsAt)} – {fmtTime(s.endsAt)} <span className="text-[#7a6a5c]">{s.location.name} · {s.position}</span></span>
+                    <span>{fmtDateTime(s.startsAt)} – {fmtTime(s.endsAt)} <span className="text-[#6b7280]">{s.location.name} · {s.position}</span></span>
                     {claimed ? <Badge tone="info">requested</Badge> : <form action={claimShift}><input type="hidden" name="shiftId" value={s.id} /><button className="btn-primary btn-sm">Claim</button></form>}
                   </li>
                 );

@@ -43,7 +43,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
               const available = o ? o.available : true;
               return (
                 <tr key={i.id} className={available ? "" : "bg-red-50"}>
-                  <td className="font-medium">{i.name}<div className="text-xs text-[#7a6a5c]">{i.sku} · {i.taxClass.replace("_", "+").toUpperCase()} · {i.station}</div></td>
+                  <td className="font-medium">{i.name}<div className="text-xs text-[#6b7280]">{i.sku} · {i.taxClass.replace("_", "+").toUpperCase()} · {i.station}</div></td>
                   <td>{cats.find((c) => c.id === i.categoryId)?.name ?? "—"}</td>
                   <td>{money(i.priceCents)}</td>
                   <td>
@@ -67,7 +67,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
                 </tr>
               );
             })}
-            {items.length === 0 && <tr><td colSpan={9} className="text-[#7a6a5c]">No items yet. Add below or import from Clover under Integrations.</td></tr>}
+            {items.length === 0 && <tr><td colSpan={9} className="text-[#6b7280]">No items yet. Add below or import from Clover under Integrations.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -99,7 +99,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         {editing && manage && (
           <form action={setRecipe} className="card space-y-2">
             <h2 className="font-semibold">Recipe · {editing.name}</h2>
-            <p className="text-xs text-[#7a6a5c]">Ingredients depleted per unit sold (auto-depletion feeds inventory).</p>
+            <p className="text-xs text-[#6b7280]">Ingredients depleted per unit sold (auto-depletion feeds inventory).</p>
             <input type="hidden" name="brandId" value={active.brandId} /><input type="hidden" name="itemId" value={editing.id} /><input type="hidden" name="locationId" value={active.id} />
             {[0, 1, 2, 3, 4].map((n) => {
               const r = editing.recipe[n];
@@ -124,7 +124,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
             </form>
             <form action={upsertModifierGroup} className="card space-y-2">
               <h2 className="font-semibold">Modifier groups</h2>
-              <ul className="text-xs text-[#7a6a5c]">{groups.map((g) => <li key={g.id}><b>{g.name}</b>: {g.modifiers.filter((m) => m.active).map((m) => `${m.name}${m.priceCents ? ` +${money(m.priceCents)}` : ""}`).join(", ")}</li>)}</ul>
+              <ul className="text-xs text-[#6b7280]">{groups.map((g) => <li key={g.id}><b>{g.name}</b>: {g.modifiers.filter((m) => m.active).map((m) => `${m.name}${m.priceCents ? ` +${money(m.priceCents)}` : ""}`).join(", ")}</li>)}</ul>
               <input type="hidden" name="brandId" value={active.brandId} />
               <input name="name" className="input" placeholder="Group name, e.g. Milk" required />
               <div className="grid grid-cols-2 gap-2"><input name="minSelect" type="number" className="input" defaultValue={0} placeholder="min" /><input name="maxSelect" type="number" className="input" defaultValue={1} placeholder="max" /></div>
@@ -134,7 +134,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           </div>
         )}
       </div>
-      {!canEditBrand && <p className="text-sm text-[#7a6a5c] mt-4">The brand menu is managed by the franchisor. Store managers can set local prices and sold-out flags. <Badge tone="info">read-only</Badge></p>}
+      {!canEditBrand && <p className="text-sm text-[#6b7280] mt-4">The brand menu is managed by the franchisor. Store managers can set local prices and sold-out flags. <Badge tone="info">read-only</Badge></p>}
     </Shell>
   );
 }

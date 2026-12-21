@@ -38,7 +38,7 @@ export default async function BrandPage() {
                   <input name="requiredCerts" className="input" defaultValue={(settings.requiredCerts ?? ["business_licence", "health_permit", "foodsafe_l1", "insurance"]).join(", ")} />
                 </div>
                 <button className="btn-primary">Save</button>
-                <p className="text-xs text-[#7a6a5c]">Royalty and ad fund are applied to each store&apos;s net sales once the Clover / order feed is live.</p>
+                <p className="text-xs text-[#6b7280]">Royalty and ad fund are applied to each store&apos;s net sales once the Clover / order feed is live.</p>
               </form>
 
               <form action={addFranchisee} className="card space-y-3 lg:col-span-2">
@@ -69,8 +69,8 @@ export default async function BrandPage() {
                     const sum = (k: keyof (typeof hs)[number]) => hs.reduce((a, h) => a + (h[k] as number), 0);
                     return (
                       <tr key={org.id}>
-                        <td className="font-medium">{org.name}<div className="text-xs text-[#7a6a5c]">{org.legalName}</div></td>
-                        <td>{org.locations.map((l) => (<div key={l.id}>{l.name} <span className="text-xs text-[#7a6a5c]">{l.city}, {l.province}</span> <Badge tone={l.status === "open" ? "good" : "info"}>{l.status}</Badge></div>))}</td>
+                        <td className="font-medium">{org.name}<div className="text-xs text-[#6b7280]">{org.legalName}</div></td>
+                        <td>{org.locations.map((l) => (<div key={l.id}>{l.name} <span className="text-xs text-[#6b7280]">{l.city}, {l.province}</span> <Badge tone={l.status === "open" ? "good" : "info"}>{l.status}</Badge></div>))}</td>
                         <td>{sum("staff")}</td>
                         <td>{sum("openShifts") ? <Badge tone="warn">{sum("openShifts")}</Badge> : 0}</td>
                         <td>{sum("belowPar") ? <Badge tone="warn">{sum("belowPar")}</Badge> : 0}</td>
@@ -81,7 +81,7 @@ export default async function BrandPage() {
                 </tbody>
               </table>
               {pendingOwnerInvites.length > 0 && (
-                <p className="text-sm text-[#7a6a5c] mt-3">Pending owner invites: {pendingOwnerInvites.map((i) => i.email).join(", ")}</p>
+                <p className="text-sm text-[#6b7280] mt-3">Pending owner invites: {pendingOwnerInvites.map((i) => i.email).join(", ")}</p>
               )}
             </div>
           </div>

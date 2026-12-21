@@ -51,9 +51,9 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
               <input type="hidden" name="accountId" value={active.id} />
               <input name="files" type="file" multiple accept=".pdf,.csv,text/csv,application/pdf" className="input" required />
               <button className="btn-primary w-full">Import</button>
-              <p className="text-xs text-[#7a6a5c]">PDF statements (TD, RBC, Scotia, BMO, CIBC) or CSV from online banking. Re-uploading the same file is harmless — duplicates are skipped.</p>
+              <p className="text-xs text-[#6b7280]">PDF statements (TD, RBC, Scotia, BMO, CIBC) or CSV from online banking. Re-uploading the same file is harmless — duplicates are skipped.</p>
             </>
-          ) : <p className="text-sm text-[#7a6a5c]">Add an account first.</p>}
+          ) : <p className="text-sm text-[#6b7280]">Add an account first.</p>}
         </form>
         <form action={createBankAccount} className="card space-y-2">
           <h2 className="font-semibold">Add bank account</h2>
@@ -64,7 +64,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
         </form>
         <div className="card lg:col-span-2">
           <h2 className="font-semibold mb-1">How matching works</h2>
-          <ul className="text-sm text-[#7a6a5c] space-y-1">
+          <ul className="text-sm text-[#6b7280] space-y-1">
             <li>• Every line is categorized by rules (Clover deposits, Uber/DoorDash/Skip payouts, payroll, rent, suppliers, CRA, royalty…). Fix one and tick “make a rule” — future lines follow.</li>
             <li>• Card settlements are matched to a store day’s card total (locked daily close, or the sales feed) landing 0–3 days later, within 2%. Unmatched = money you expected that didn’t arrive, or sales not in the system.</li>
             <li>• Monthly summary = income vs expense by category per entity, straight from the bank — the number your accountant and the valuation both want.</li>
@@ -82,12 +82,12 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
               {filtered.map((t) => (
                 <tr key={t.id} className={t.category === "uncategorized" ? "bg-amber-50" : ""}>
                   <td className="whitespace-nowrap text-xs">{t.date}</td>
-                  <td className="text-xs max-w-xs">{t.description}{t.counterparty ? <div className="text-[#7a6a5c]">{t.counterparty}</div> : null}</td>
+                  <td className="text-xs max-w-xs">{t.description}{t.counterparty ? <div className="text-[#6b7280]">{t.counterparty}</div> : null}</td>
                   <td className={`text-right whitespace-nowrap ${t.amountCents >= 0 ? "text-green-700" : ""}`}>{money(t.amountCents)}</td>
-                  <td><Badge tone={INCOME_CATEGORIES.includes(t.category) ? "good" : t.category === "uncategorized" ? "warn" : "neutral"}>{CATEGORY_LABEL[t.category]}</Badge>{t.reviewed && <span className="text-[10px] text-[#7a6a5c] ml-1">✓</span>}</td>
+                  <td><Badge tone={INCOME_CATEGORIES.includes(t.category) ? "good" : t.category === "uncategorized" ? "warn" : "neutral"}>{CATEGORY_LABEL[t.category]}</Badge>{t.reviewed && <span className="text-[10px] text-[#6b7280] ml-1">✓</span>}</td>
                   <td className="text-xs">{t.matchRef ? <Badge tone={Math.abs(t.matchDeltaCents ?? 0) <= 100 ? "good" : "warn"}>{t.matchRef.split(":")[2]}{t.matchDeltaCents ? ` (${money(t.matchDeltaCents)})` : ""}</Badge> : t.category === "card_settlement" ? <Badge tone="bad">unmatched</Badge> : ""}</td>
                   <td>
-                    <details><summary className="cursor-pointer text-xs text-[#7a6a5c]">edit</summary>
+                    <details><summary className="cursor-pointer text-xs text-[#6b7280]">edit</summary>
                       <form action={updateTransaction} className="flex flex-wrap gap-1 mt-1 items-center">
                         <input type="hidden" name="id" value={t.id} />
                         <select name="category" className="input !w-auto !py-1 !text-xs" defaultValue={t.category}>{CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select>
@@ -101,7 +101,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && <tr><td colSpan={6} className="text-[#7a6a5c]">No transactions yet — upload a statement.</td></tr>}
+              {filtered.length === 0 && <tr><td colSpan={6} className="text-[#6b7280]">No transactions yet — upload a statement.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -123,11 +123,11 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                   </>
                 );
               })}
-              <tr className="font-semibold bg-[#f3eee6]"><td>Net (ex transfers)</td>{months.map((m) => { const inc = CATS.filter((c) => INCOME_CATEGORIES.includes(c)).reduce((a, c) => a + cell(m, c), 0); const exp = CATS.filter((c) => !INCOME_CATEGORIES.includes(c) && c !== "transfer").reduce((a, c) => a + cell(m, c), 0); return <td key={m} className={`text-right ${inc + exp < 0 ? "text-red-700" : "text-green-700"}`}>{money(inc + exp)}</td>; })}</tr>
-              <tr><td className="text-[#7a6a5c]">Transfers (excluded)</td>{months.map((m) => <td key={m} className="text-right text-xs text-[#7a6a5c]">{money(cell(m, "transfer"))}</td>)}</tr>
+              <tr className="font-semibold bg-[#f3f4f6]"><td>Net (ex transfers)</td>{months.map((m) => { const inc = CATS.filter((c) => INCOME_CATEGORIES.includes(c)).reduce((a, c) => a + cell(m, c), 0); const exp = CATS.filter((c) => !INCOME_CATEGORIES.includes(c) && c !== "transfer").reduce((a, c) => a + cell(m, c), 0); return <td key={m} className={`text-right ${inc + exp < 0 ? "text-red-700" : "text-green-700"}`}>{money(inc + exp)}</td>; })}</tr>
+              <tr><td className="text-[#6b7280]">Transfers (excluded)</td>{months.map((m) => <td key={m} className="text-right text-xs text-[#6b7280]">{money(cell(m, "transfer"))}</td>)}</tr>
             </tbody>
           </table>
-          {months.length === 0 && <p className="text-sm text-[#7a6a5c]">Nothing yet.</p>}
+          {months.length === 0 && <p className="text-sm text-[#6b7280]">Nothing yet.</p>}
         </div>
       )}
 
@@ -145,7 +145,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
           <div className="card lg:col-span-2 overflow-x-auto">
             <table className="table"><thead><tr><th>Pattern</th><th>Category</th><th>Counterparty</th><th>Scope</th><th></th></tr></thead>
               <tbody>{rules.map((r) => <tr key={r.id}><td className="font-mono text-xs">{r.pattern}</td><td>{CATEGORY_LABEL[r.category]}</td><td className="text-xs">{r.counterparty}</td><td>{r.organizationId ? <Badge tone="info">this entity</Badge> : <Badge>default</Badge>}</td><td>{r.organizationId && <form action={deleteRule}><input type="hidden" name="id" value={r.id} /><button className="btn-secondary btn-sm">Remove</button></form>}</td></tr>)}</tbody></table>
-            <p className="text-xs text-[#7a6a5c] mt-2">Built-in defaults (Clover, Uber, DoorDash, Skip, Stripe, royalty, payroll, CRA, rent, suppliers, utilities…) apply after your rules.</p>
+            <p className="text-xs text-[#6b7280] mt-2">Built-in defaults (Clover, Uber, DoorDash, Skip, Stripe, royalty, payroll, CRA, rent, suppliers, utilities…) apply after your rules.</p>
           </div>
         </div>
       )}
@@ -153,7 +153,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       {tab === "imports" && (
         <div className="card overflow-x-auto">
           <table className="table"><thead><tr><th>File</th><th>Period</th><th>Rows</th><th>New</th><th>Dupes</th><th>Opening</th><th>Closing</th><th>When</th></tr></thead>
-            <tbody>{imports.map((i) => <tr key={i.id}><td>{i.fileName}</td><td className="text-xs">{i.periodStart} → {i.periodEnd}</td><td>{i.rowsTotal}</td><td>{i.rowsNew}</td><td>{i.rowsDuplicate}</td><td>{i.openingBalanceCents != null ? money(i.openingBalanceCents) : ""}</td><td>{i.closingBalanceCents != null ? money(i.closingBalanceCents) : ""}</td><td className="text-xs">{i.createdAt.toLocaleString("en-CA")}</td></tr>)}{imports.length === 0 && <tr><td colSpan={8} className="text-[#7a6a5c]">No imports yet.</td></tr>}</tbody></table>
+            <tbody>{imports.map((i) => <tr key={i.id}><td>{i.fileName}</td><td className="text-xs">{i.periodStart} → {i.periodEnd}</td><td>{i.rowsTotal}</td><td>{i.rowsNew}</td><td>{i.rowsDuplicate}</td><td>{i.openingBalanceCents != null ? money(i.openingBalanceCents) : ""}</td><td>{i.closingBalanceCents != null ? money(i.closingBalanceCents) : ""}</td><td className="text-xs">{i.createdAt.toLocaleString("en-CA")}</td></tr>)}{imports.length === 0 && <tr><td colSpan={8} className="text-[#6b7280]">No imports yet.</td></tr>}</tbody></table>
         </div>
       )}
     </Shell>

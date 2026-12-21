@@ -61,7 +61,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
             </div>
             <div><label className="label">Schedule (blank = save as draft)</label><input name="scheduledAt" type="datetime-local" className="input" /></div>
             <button className="btn-primary w-full">{editing ? "Save" : "Create"}</button>
-            <p className="text-xs text-[#7a6a5c]">WhatsApp marketing must use a Meta-approved template (the body here fills its variables). SMS and email send the body as written plus the STOP footer. CASL: only consented customers are ever included.</p>
+            <p className="text-xs text-[#6b7280]">WhatsApp marketing must use a Meta-approved template (the body here fills its variables). SMS and email send the body as written plus the STOP footer. CASL: only consented customers are ever included.</p>
           </form>
           <div className="card lg:col-span-2 overflow-x-auto">
             <h2 className="font-semibold mb-2">Campaigns</h2>
@@ -70,8 +70,8 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
               <tbody>
                 {camps.map((c) => (
                   <tr key={c.id}>
-                    <td className="font-medium">{c.name}<div className="text-xs text-[#7a6a5c]">{c.channel}{c.promoCode ? ` · ${c.promoCode}` : ""}{c.scheduledAt ? ` · ${fmtDateTime(c.scheduledAt)}` : ""}</div></td>
-                    <td>{segs.find((s) => s.id === c.segmentId)?.name ?? "—"}<div className="text-xs text-[#7a6a5c]">{c.audienceCount || ""}</div></td>
+                    <td className="font-medium">{c.name}<div className="text-xs text-[#6b7280]">{c.channel}{c.promoCode ? ` · ${c.promoCode}` : ""}{c.scheduledAt ? ` · ${fmtDateTime(c.scheduledAt)}` : ""}</div></td>
+                    <td>{segs.find((s) => s.id === c.segmentId)?.name ?? "—"}<div className="text-xs text-[#6b7280]">{c.audienceCount || ""}</div></td>
                     <td><Badge tone={c.status === "sent" ? "good" : c.status === "sending" || c.status === "scheduled" ? "info" : c.status === "cancelled" ? "bad" : "neutral"}>{c.status}</Badge></td>
                     <td>{c.sentCount}{c.failedCount ? <span className="text-xs text-red-700"> / {c.failedCount} failed</span> : null}</td><td>{c.deliveredCount}</td><td>{c.repliedCount}</td><td>{c.attributedOrders}</td><td>{money(c.attributedCents)}</td><td>{money(c.costCents)}</td>
                     <td className="whitespace-nowrap">
@@ -79,11 +79,11 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                     </td>
                   </tr>
                 ))}
-                {camps.length === 0 && <tr><td colSpan={10} className="text-[#7a6a5c]">No campaigns yet.</td></tr>}
+                {camps.length === 0 && <tr><td colSpan={10} className="text-[#6b7280]">No campaigns yet.</td></tr>}
               </tbody>
             </table>
             <h3 className="font-semibold text-sm mt-4 mb-1">Recent sends</h3>
-            <ul className="text-xs text-[#7a6a5c] space-y-0.5">{recentOut.map(({ m, c }) => <li key={m.id}>{fmtDateTime(m.createdAt)} · {m.channel} → {c?.name ?? m.to} · <Badge tone={m.status === "failed" ? "bad" : m.status === "delivered" ? "good" : "neutral"}>{m.status}</Badge>{m.error ? ` ${m.error}` : ""}</li>)}</ul>
+            <ul className="text-xs text-[#6b7280] space-y-0.5">{recentOut.map(({ m, c }) => <li key={m.id}>{fmtDateTime(m.createdAt)} · {m.channel} → {c?.name ?? m.to} · <Badge tone={m.status === "failed" ? "bad" : m.status === "delivered" ? "good" : "neutral"}>{m.status}</Badge>{m.error ? ` ${m.error}` : ""}</li>)}</ul>
           </div>
         </div>
       )}
@@ -112,7 +112,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
               <tbody>
                 {autos.map((a) => (
                   <tr key={a.id} className={a.active ? "" : "opacity-60"}>
-                    <td className="font-medium">{a.name}</td><td className="text-xs">{TRIGGERS[a.trigger]}{Object.keys(a.params).length ? ` (${Object.values(a.params).join(",")})` : ""}</td><td>{a.channel}</td><td className="text-xs max-w-md">{a.body}{a.promoCode ? <div className="text-[#7a6a5c]">code {a.promoCode}</div> : null}</td><td>{a.sentCount}</td><td>{a.cooldownDays}d</td>
+                    <td className="font-medium">{a.name}</td><td className="text-xs">{TRIGGERS[a.trigger]}{Object.keys(a.params).length ? ` (${Object.values(a.params).join(",")})` : ""}</td><td>{a.channel}</td><td className="text-xs max-w-md">{a.body}{a.promoCode ? <div className="text-[#6b7280]">code {a.promoCode}</div> : null}</td><td>{a.sentCount}</td><td>{a.cooldownDays}d</td>
                     <td><form action={toggleAutomation}><input type="hidden" name="id" value={a.id} /><button className={`${a.active ? "btn-secondary" : "btn-primary"} btn-sm`}>{a.active ? "Pause" : "Activate"}</button></form></td>
                   </tr>
                 ))}
@@ -145,7 +145,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
           <div className="card lg:col-span-2 overflow-x-auto">
             <h2 className="font-semibold mb-2">Segments · counts include only consented customers</h2>
             <table className="table"><thead><tr><th>Segment</th><th>Rules</th><th>Count</th><th>Counted</th></tr></thead>
-              <tbody>{segs.map((s) => <tr key={s.id}><td className="font-medium">{s.name}{s.system && <Badge tone="info">built-in</Badge>}<div className="text-xs text-[#7a6a5c]">{s.description}</div></td><td className="text-xs font-mono">{JSON.stringify(s.rules)}</td><td className="font-semibold">{s.lastCount ?? "—"}</td><td className="text-xs">{s.lastCountedAt ? fmtDateTime(s.lastCountedAt) : "—"}</td></tr>)}</tbody></table>
+              <tbody>{segs.map((s) => <tr key={s.id}><td className="font-medium">{s.name}{s.system && <Badge tone="info">built-in</Badge>}<div className="text-xs text-[#6b7280]">{s.description}</div></td><td className="text-xs font-mono">{JSON.stringify(s.rules)}</td><td className="font-semibold">{s.lastCount ?? "—"}</td><td className="text-xs">{s.lastCountedAt ? fmtDateTime(s.lastCountedAt) : "—"}</td></tr>)}</tbody></table>
           </div>
         </div>
       )}
@@ -153,11 +153,11 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
       {tab === "inbox" && (
         <div className="card">
           <h2 className="font-semibold mb-2">Replies waiting · {inbox.length}</h2>
-          {inbox.length === 0 ? <p className="text-sm text-[#7a6a5c]">Nothing waiting. Replies from WhatsApp and SMS land here; STOP is handled automatically.</p> : (
+          {inbox.length === 0 ? <p className="text-sm text-[#6b7280]">Nothing waiting. Replies from WhatsApp and SMS land here; STOP is handled automatically.</p> : (
             <ul className="divide-y divide-[var(--line)]">
               {inbox.map(({ m, c }) => (
                 <li key={m.id} className="py-3">
-                  <div className="text-xs text-[#7a6a5c]">{fmtDateTime(m.createdAt)} · {m.channel} · {c?.name ?? "Unknown"} {m.to}{c ? ` · ${c.visits} visits · ${money(c.lifetimeCents)}` : ""}</div>
+                  <div className="text-xs text-[#6b7280]">{fmtDateTime(m.createdAt)} · {m.channel} · {c?.name ?? "Unknown"} {m.to}{c ? ` · ${c.visits} visits · ${money(c.lifetimeCents)}` : ""}</div>
                   <div className="text-sm my-1">{m.body}</div>
                   <form action={replyInbox} className="flex gap-2"><input type="hidden" name="messageId" value={m.id} /><input name="body" className="input" placeholder="Reply (blank = mark handled)" /><button className="btn-primary btn-sm">Send</button></form>
                 </li>

@@ -25,6 +25,8 @@ export type Viewer = {
   isOwner: boolean;
   /** "session" = email magic-link (admin web); "staff" = phone + PIN cookie (employee app). */
   authKind: "session" | "staff";
+  /** Store last chosen in the sidebar (cookie cb_loc); pickLocation falls back to it. */
+  preferredLocationId: string | null;
 };
 
 const RANK: Record<Role, number> = {
@@ -38,13 +40,16 @@ const RANK: Record<Role, number> = {
 /** Current signed-in person with resolved scope. Redirects to /login when signed out. */
 export const requireViewer = cache(async (): Promise<Viewer> => {
   const session = await auth();
+  const jar = await cookies();
+  const preferred = jar.get("cb_loc")?.value ?? null;
   if (session?.user?.id) {
     const viewer = await loadViewer(session.user.id, session.user.name ?? null, session.user.email ?? null);
     if (viewer.memberships.length === 0) redirect("/onboarding");
+    viewer.preferredLocationId = preferred;
     return viewer;
   }
   // Employee app: phone + PIN cookie session.
-  const staffCookie = (await cookies()).get(STAFF_COOKIE)?.value;
+  const staffCookie = jar.get(STAFF_COOKIE)?.value;
   if (staffCookie) {
     const u = await userFromStaffToken(staffCookie);
     if (u) {
@@ -120,6 +125,7 @@ export async function loadViewer(userId: string, name: string | null, email: str
     isFranchisor: brandIds.length > 0,
     isOwner: organizationIds.length > 0,
     authKind: "session",
+    preferredLocationId: null,
   };
   return viewer;
 }
@@ -133,9 +139,10 @@ export function canManage(viewer: Viewer, locationId: string) {
   return r !== null && RANK[r] >= RANK.manager;
 }
 
+/** Hourly rates and labour $ are owner-only; store managers see hours, not pay. */
 export function canSeePay(viewer: Viewer, locationId: string) {
   const r = roleAt(viewer, locationId);
-  return r === "owner" || r === "manager" || r === "franchisor";
+  return r === "owner" || r === "franchisor";
 }
 
 /** Throws unless the viewer can manage the location. Use at the top of server actions. */
@@ -158,8 +165,9 @@ export function assertFranchisor(viewer: Viewer, brandId: string) {
 
 /** Resolve the location in the URL or the first visible one. */
 export function pickLocation(viewer: Viewer, locationId?: string | null) {
-  if (locationId) {
-    const found = viewer.locations.find((l) => l.id === locationId);
+  for (const id of [locationId, viewer.preferredLocationId]) {
+    if (!id) continue;
+    const found = viewer.locations.find((l) => l.id === id);
     if (found) return found;
   }
   return viewer.locations[0] ?? null;

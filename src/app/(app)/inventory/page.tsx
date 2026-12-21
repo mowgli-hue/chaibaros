@@ -45,7 +45,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <ul className="text-sm grid sm:grid-cols-2 lg:grid-cols-3 gap-1">
             {below.map((r) => (
               <li key={r.ing.id}>
-                <b>{r.ing.name}</b>: {Number(r.lvl!.qty)} / par {Number(r.lvl!.parLevel)} {r.ing.unit} → order <b>{(Number(r.lvl!.parLevel) - Number(r.lvl!.qty)).toFixed(1)} {r.ing.unit}</b>{r.supplier ? <span className="text-[#7a6a5c]"> · {r.supplier}</span> : null}
+                <b>{r.ing.name}</b>: {Number(r.lvl!.qty)} / par {Number(r.lvl!.parLevel)} {r.ing.unit} → order <b>{(Number(r.lvl!.parLevel) - Number(r.lvl!.qty)).toFixed(1)} {r.ing.unit}</b>{r.supplier ? <span className="text-[#6b7280]"> · {r.supplier}</span> : null}
               </li>
             ))}
           </ul>
@@ -56,12 +56,12 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <form action={bulkCount} className="card overflow-x-auto mb-4">
           <input type="hidden" name="locationId" value={active.id} />
           <div className="flex items-center justify-between mb-3"><h2 className="font-semibold">Weekly count</h2><button className="btn-primary">Save count</button></div>
-          <p className="text-sm text-[#7a6a5c] mb-3">Walk the store, type what you see. Blank = unchanged. Each saved count is logged with your name.</p>
+          <p className="text-sm text-[#6b7280] mb-3">Walk the store, type what you see. Blank = unchanged. Each saved count is logged with your name.</p>
           <table className="table">
             <thead><tr><th>Item</th><th>Unit</th><th>System says</th><th>Counted</th></tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.ing.id}><td>{r.ing.name}<div className="text-xs text-[#7a6a5c]">{r.ing.category}</div></td><td>{r.ing.unit}</td><td>{r.lvl ? Number(r.lvl.qty) : 0}</td><td><input name={`count:${r.ing.id}`} type="number" step="0.001" inputMode="decimal" className="input !w-28" /></td></tr>
+                <tr key={r.ing.id}><td>{r.ing.name}<div className="text-xs text-[#6b7280]">{r.ing.category}</div></td><td>{r.ing.unit}</td><td>{r.lvl ? Number(r.lvl.qty) : 0}</td><td><input name={`count:${r.ing.id}`} type="number" step="0.001" inputMode="decimal" className="input !w-28" /></td></tr>
               ))}
             </tbody>
           </table>
@@ -74,9 +74,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             <thead><tr><th>When</th><th>Item</th><th>Kind</th><th>Δ</th><th>Result</th><th>Cost</th><th>Who</th><th>Note</th></tr></thead>
             <tbody>
               {log.map((l) => (
-                <tr key={l.m.id}><td className="whitespace-nowrap">{fmtDateTime(l.m.createdAt)}</td><td>{l.name}</td><td><Badge tone={l.m.kind === "waste" ? "bad" : l.m.kind === "receive" ? "good" : "neutral"}>{l.m.kind}</Badge></td><td>{Number(l.m.deltaQty) > 0 ? "+" : ""}{Number(l.m.deltaQty)} {l.unit}</td><td>{Number(l.m.resultingQty)}</td><td>{l.m.costCents != null ? money(l.m.costCents) : ""}</td><td>{l.who}</td><td className="text-[#7a6a5c]">{l.m.note}</td></tr>
+                <tr key={l.m.id}><td className="whitespace-nowrap">{fmtDateTime(l.m.createdAt)}</td><td>{l.name}</td><td><Badge tone={l.m.kind === "waste" ? "bad" : l.m.kind === "receive" ? "good" : "neutral"}>{l.m.kind}</Badge></td><td>{Number(l.m.deltaQty) > 0 ? "+" : ""}{Number(l.m.deltaQty)} {l.unit}</td><td>{Number(l.m.resultingQty)}</td><td>{l.m.costCents != null ? money(l.m.costCents) : ""}</td><td>{l.who}</td><td className="text-[#6b7280]">{l.m.note}</td></tr>
               ))}
-              {log.length === 0 && <tr><td colSpan={8} className="text-[#7a6a5c]">No movements yet.</td></tr>}
+              {log.length === 0 && <tr><td colSpan={8} className="text-[#6b7280]">No movements yet.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -92,7 +92,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                 const par = r.lvl ? Number(r.lvl.parLevel) : 0;
                 return (
                   <tr key={r.ing.id} className={qty < par ? "bg-amber-50" : ""}>
-                    <td className="font-medium">{r.ing.name}<div className="text-xs text-[#7a6a5c]">{r.ing.category}{r.ing.costCentsPerUnit != null ? ` · ${money(r.ing.costCentsPerUnit)}/${r.ing.unit}` : ""}</div></td>
+                    <td className="font-medium">{r.ing.name}<div className="text-xs text-[#6b7280]">{r.ing.category}{r.ing.costCentsPerUnit != null ? ` · ${money(r.ing.costCentsPerUnit)}/${r.ing.unit}` : ""}</div></td>
                     <td>{qty} {r.ing.unit}{qty < par && <Badge tone="warn">low</Badge>}</td>
                     <td>
                       {manage ? (
@@ -114,7 +114,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   </tr>
                 );
               })}
-              {rows.length === 0 && <tr><td colSpan={7} className="text-[#7a6a5c]">No ingredients yet — add the top 40 below.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={7} className="text-[#6b7280]">No ingredients yet — add the top 40 below.</td></tr>}
             </tbody>
           </table>
         </div>

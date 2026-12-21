@@ -14,7 +14,7 @@ import { sendMail, layout, button } from "@/lib/mail";
 const shiftSchema = z.object({
   locationId: z.string(),
   userId: z.string().optional().transform((v) => (v ? v : null)),
-  position: z.enum(["barista", "kitchen", "lead"]),
+  position: z.enum(["barista", "kitchen", "lead", "tablets"]),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   start: z.string().regex(/^\d{2}:\d{2}$/),
   end: z.string().regex(/^\d{2}:\d{2}$/),

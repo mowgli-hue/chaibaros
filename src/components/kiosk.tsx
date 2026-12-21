@@ -17,14 +17,14 @@ export function Kiosk({ locationId, locationName, punchPin, punchQr }: { locatio
       <div className="card">
         <h2 className="font-semibold mb-2">Scan your badge</h2>
         <QrScanner onScan={onScan} />
-        <p className="text-xs text-[#7a6a5c] mt-2">Open the Team app → Me, hold the QR up to the camera.</p>
+        <p className="text-xs text-[#6b7280] mt-2">Open the Team app → Me, hold the QR up to the camera.</p>
       </div>
       <div className="card">
         <h2 className="font-semibold mb-2">Or enter your PIN · {locationName}</h2>
         <div className="text-center text-4xl tracking-[0.6em] h-14 font-mono">{"•".repeat(pin.length)}</div>
         <div className="grid grid-cols-3 gap-2 mt-2">
           {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].map((k) => (
-            <button key={k} disabled={pending} onClick={() => { if (k === "⌫") setPin((p) => p.slice(0, -1)); else if (k === "OK") { if (pin.length >= 4) submitPin(pin); } else if (pin.length < 6) setPin((p) => p + k); }} className={`rounded-xl py-5 text-2xl font-semibold ${k === "OK" ? "bg-[var(--chai)] text-white" : "bg-[#f3eee6]"} active:scale-95`}>{k}</button>
+            <button key={k} disabled={pending} onClick={() => { if (k === "⌫") setPin((p) => p.slice(0, -1)); else if (k === "OK") { if (pin.length >= 4) submitPin(pin); } else if (pin.length < 6) setPin((p) => p + k); }} className={`rounded-xl py-5 text-2xl font-semibold ${k === "OK" ? "bg-[var(--chai)] text-white" : "bg-[#f3f4f6]"} active:scale-95`}>{k}</button>
           ))}
         </div>
       </div>

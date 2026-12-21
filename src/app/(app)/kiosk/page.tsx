@@ -12,7 +12,7 @@ export default async function KioskPage({ searchParams }: { searchParams: Promis
   if (!active) redirect("/dashboard");
   return (
     <main className="min-h-dvh bg-[var(--chai-light)] p-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between mb-4"><div><div className="text-xs uppercase tracking-widest text-[#7a6a5c]">{env.appName} · clock station</div><h1 className="text-2xl font-semibold">{active.name}</h1></div><a href={`/schedule?location=${active.id}`} className="text-sm text-[#7a6a5c] underline">manager view</a></div>
+      <div className="flex items-center justify-between mb-4"><div><div className="text-xs uppercase tracking-widest text-[#6b7280]">{env.appName} · clock station</div><h1 className="text-2xl font-semibold">{active.name}</h1></div><a href={`/schedule?location=${active.id}`} className="text-sm text-[#6b7280] underline">manager view</a></div>
       <Kiosk locationId={active.id} locationName={active.name} punchPin={punchPin} punchQr={punchQr} />
     </main>
   );

@@ -36,7 +36,7 @@ export default async function TrainingAdmin({ searchParams }: { searchParams: Pr
           <tbody>
             {people.map((p) => (
               <tr key={p.id}>
-                <td className="font-medium whitespace-nowrap">{p.name}<div className="text-xs text-[#7a6a5c]">{p.role.replace("_", " ")}</div></td>
+                <td className="font-medium whitespace-nowrap">{p.name}<div className="text-xs text-[#6b7280]">{p.role.replace("_", " ")}</div></td>
                 {matrix.modules.map((m) => {
                   const s = status(p.id, m.id);
                   const req = m.requiredForRoles.length === 0 || m.requiredForRoles.includes(p.role);
@@ -79,11 +79,11 @@ export default async function TrainingAdmin({ searchParams }: { searchParams: Pr
           <ul className="text-sm divide-y divide-[var(--line)]">
             {mods.map((m) => (
               <li key={m.id} className="py-2 flex items-center justify-between gap-2">
-                <span><b>{m.title}</b> <span className="text-xs text-[#7a6a5c]">{m.category} · {m.lessons.length} lessons · {m.questions.length} Qs{m.requiredBeforeFirstShift ? " · before 1st shift" : ""}</span>{!m.active && <Badge>inactive</Badge>}</span>
+                <span><b>{m.title}</b> <span className="text-xs text-[#6b7280]">{m.category} · {m.lessons.length} lessons · {m.questions.length} Qs{m.requiredBeforeFirstShift ? " · before 1st shift" : ""}</span>{!m.active && <Badge>inactive</Badge>}</span>
                 <a className="btn-secondary btn-sm" href={`/training?location=${active.id}&module=${m.id}`}>Edit</a>
               </li>
             ))}
-            {mods.length === 0 && <li className="text-[#7a6a5c]">No modules yet.</li>}
+            {mods.length === 0 && <li className="text-[#6b7280]">No modules yet.</li>}
           </ul>
           {editing && (
             <form action={assignModule} className="border-t border-[var(--line)] pt-3 space-y-2">
@@ -125,7 +125,7 @@ export default async function TrainingAdmin({ searchParams }: { searchParams: Pr
             </div>
             <form action={setQuestions} className="card space-y-2">
               <h2 className="font-semibold">Quiz</h2>
-              <p className="text-xs text-[#7a6a5c]">One question per line: <code>Question | option A | option B* | option C ~ explanation</code> (asterisk = correct).</p>
+              <p className="text-xs text-[#6b7280]">One question per line: <code>Question | option A | option B* | option C ~ explanation</code> (asterisk = correct).</p>
               <input type="hidden" name="moduleId" value={editing.id} />
               <textarea name="questions" rows={8} className="input !text-xs font-mono" defaultValue={[...editing.questions].sort((a, b) => a.sortOrder - b.sortOrder).map((q) => `${q.prompt} | ${q.options.map((o, i) => (i === q.correctIndex ? `${o}*` : o)).join(" | ")}${q.explanation ? ` ~ ${q.explanation}` : ""}`).join("\n")} />
               <button className="btn-secondary w-full">Save quiz</button>

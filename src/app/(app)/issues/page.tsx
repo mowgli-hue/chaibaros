@@ -33,7 +33,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
       />
 
       {rows.length === 0 ? (
-        <div className="card text-sm text-[#7a6a5c]">{resolvedView ? "Nothing resolved yet." : "No open problems. 🎉"}</div>
+        <div className="card text-sm text-[#6b7280]">{resolvedView ? "Nothing resolved yet." : "No open problems. 🎉"}</div>
       ) : (
         <ul className="space-y-3">
           {rows.map((i) => (
@@ -45,7 +45,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
                     <span className="font-semibold text-[15px]">{i.title}</span>
                     <Badge tone={i.status === "resolved" ? "good" : i.status === "in_progress" ? "info" : "warn"}>{ISSUE_STATUS_LABEL[i.status]}</Badge>
                   </div>
-                  <div className="text-xs text-[#7a6a5c] mt-1">{i.location.name} · {cat(i.category)} · {i.reporter?.name ?? "—"} · {fmtDateTime(i.createdAt)}{i.assignee ? ` · handled by ${i.assignee.name}` : ""}</div>
+                  <div className="text-xs text-[#6b7280] mt-1">{i.location.name} · {cat(i.category)} · {i.reporter?.name ?? "—"} · {fmtDateTime(i.createdAt)}{i.assignee ? ` · handled by ${i.assignee.name}` : ""}</div>
                   {i.details && <p className="text-sm mt-2 whitespace-pre-wrap">{i.details}</p>}
                   {i.resolutionNote && <p className="text-sm mt-2 text-green-900 bg-green-50 rounded-lg px-3 py-2">Resolved: {i.resolutionNote}</p>}
                 </div>

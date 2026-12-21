@@ -3,12 +3,12 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { auditLog, employeeProfiles, invites, locations, memberships, users } from "@/db/schema";
-import { assertManage, requireViewer } from "@/lib/access";
+import { assertManage, canSeePay, requireViewer } from "@/lib/access";
 import { env } from "@/lib/env";
 import { sendMail, layout, button } from "@/lib/mail";
 import { assignEmployeeNumber } from "@/lib/employee";
@@ -104,8 +104,9 @@ export async function updateMember(formData: FormData) {
   const userId = String(formData.get("userId"));
   const locationId = String(formData.get("locationId"));
   const role = z.enum(["manager", "shift_lead", "staff"]).parse(formData.get("role"));
-  const hourlyRate = formData.get("hourlyRate") ? Number(formData.get("hourlyRate")) : null;
   assertManage(viewer, locationId);
+  // Pay is owner-only: a manager's form never carries a rate, and one that does is ignored.
+  const hourlyRate = canSeePay(viewer, locationId) && formData.get("hourlyRate") ? Number(formData.get("hourlyRate")) : null;
 
   await db.transaction(async (tx) => {
     await tx.delete(memberships).where(and(eq(memberships.userId, userId), eq(memberships.locationId, locationId)));
@@ -185,7 +186,11 @@ export async function listStaffForLocations(locationIds: string[]) {
       hasPin: users.pinHash,
       role: memberships.role,
       locationId: memberships.locationId,
+      position: employeeProfiles.position,
       hourlyRateCents: employeeProfiles.hourlyRateCents,
+      lastAppUse: sql<Date | null>`(select max(coalesce(t.last_used_at, t.created_at)) from staff_tokens t where t.user_id = ${users.id})`,
+      lastClockIn: sql<Date | null>`(select max(e.clock_in) from time_entries e where e.user_id = ${users.id})`,
+      allStores: sql<string[]>`(select coalesce(array_agg(l.name order by l.name), '{}') from memberships m join locations l on l.id = m.location_id where m.user_id = ${users.id})`,
     })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
@@ -222,6 +227,7 @@ export async function addTeamMember(formData: FormData) {
     hourlyRate: formData.get("hourlyRate") || undefined,
   });
   d.locationIds.forEach((id) => assertManage(viewer, id));
+  if (!canSeePay(viewer, d.locationIds[0])) d.hourlyRate = undefined;
   const { normalizePhone } = await import("@/lib/orders");
   const phone = normalizePhone(d.phone);
   const email = d.email ? d.email.toLowerCase() : null;

@@ -89,10 +89,10 @@ export default async function ClosePage({ searchParams }: { searchParams: Promis
           )}
 
           <h2 className="font-semibold pt-2">Tip pool · {money(z.tipsCents)} over {z.labourHours} h</h2>
-          {z.tipAllocations.length === 0 ? <p className="text-sm text-[#7a6a5c]">No clocked hours yet today, so no allocation.</p> : (
+          {z.tipAllocations.length === 0 ? <p className="text-sm text-[#6b7280]">No clocked hours yet today, so no allocation.</p> : (
             <table className="table"><thead><tr><th>Person</th><th>Hours</th><th>Tips</th></tr></thead><tbody>{z.tipAllocations.map((t) => <tr key={t.userId}><td>{t.name}</td><td>{t.hours}</td><td>{money(t.cents)}</td></tr>)}</tbody></table>
           )}
-          <p className="text-xs text-[#7a6a5c]">Labour today ≈ {money(z.labourCents)} ({z.netCents ? Math.round((z.labourCents / z.netCents) * 100) : 0}% of net).</p>
+          <p className="text-xs text-[#6b7280]">Labour today ≈ {money(z.labourCents)} ({z.netCents ? Math.round((z.labourCents / z.netCents) * 100) : 0}% of net).</p>
         </div>
 
         <div className="card space-y-3">
@@ -101,19 +101,19 @@ export default async function ClosePage({ searchParams }: { searchParams: Promis
             manage ? (
               <form action={lockDay} className="space-y-2">
                 <input type="hidden" name="locationId" value={active.id} /><input type="hidden" name="day" value={day} />
-                <p className="text-sm text-[#7a6a5c]">Locking snapshots the Z-report, tip allocations and drawer count. All orders for the day must be completed or cancelled first.</p>
+                <p className="text-sm text-[#6b7280]">Locking snapshots the Z-report, tip allocations and drawer count. All orders for the day must be completed or cancelled first.</p>
                 <div><label className="label">Note</label><input name="note" className="input" placeholder="e.g. short $4.25, float topped up" /></div>
                 <button className="btn-primary w-full">Close the day</button>
               </form>
-            ) : <p className="text-sm text-[#7a6a5c]">A manager closes the day.</p>
+            ) : <p className="text-sm text-[#6b7280]">A manager closes the day.</p>
           ) : (
             <>
               <p className="text-sm">Closed by {closeRow?.closedBy ? "manager" : "—"} · {closeRow?.note}</p>
               <a className="btn-primary w-full" href={`/api/export/journal?location=${active.id}&day=${day}`}>Download QuickBooks journal CSV</a>
-              {closeRow?.exportedAt && <p className="text-xs text-[#7a6a5c]">Exported {closeRow.exportedAt.toLocaleString("en-CA")}</p>}
+              {closeRow?.exportedAt && <p className="text-xs text-[#6b7280]">Exported {closeRow.exportedAt.toLocaleString("en-CA")}</p>}
               {journal && (
                 <table className="table text-xs"><thead><tr><th>Account</th><th>Debit</th><th>Credit</th></tr></thead>
-                  <tbody>{journal.lines.map((l, i) => <tr key={i}><td>{l.account}<div className="text-[#7a6a5c]">{l.memo}</div></td><td>{l.debit ? money(l.debit) : ""}</td><td>{l.credit ? money(l.credit) : ""}</td></tr>)}
+                  <tbody>{journal.lines.map((l, i) => <tr key={i}><td>{l.account}<div className="text-[#6b7280]">{l.memo}</div></td><td>{l.debit ? money(l.debit) : ""}</td><td>{l.credit ? money(l.credit) : ""}</td></tr>)}
                     <tr><td className="font-semibold">Total {journal.balanced ? <Badge tone="good">balanced</Badge> : <Badge tone="bad">unbalanced</Badge>}</td><td className="font-semibold">{money(journal.debit)}</td><td className="font-semibold">{money(journal.credit)}</td></tr></tbody></table>
               )}
               {(viewer.isOwner || viewer.isFranchisor) && <form action={reopenDay}><input type="hidden" name="locationId" value={active.id} /><input type="hidden" name="day" value={day} /><button className="btn-secondary btn-sm">Reopen day (owner)</button></form>}
