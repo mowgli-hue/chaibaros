@@ -162,8 +162,9 @@ export async function syncClover(locationId: string, backfillDays?: number, onPr
     for (let page = 0; page < 2000; page++) {
       const path = `/orders?filter=${encodeURIComponent(`modifiedTime>=${since}`)}&expand=${expand}&orderBy=modifiedTime%20ASC&limit=100`;
       const r = await clover<{ elements: CloverOrder[] }>(cfg, path);
-      const els = (r.elements ?? []).filter((o) => !seen.has(o.id));
-      if (els.length === 0) break;
+      const raw = r.elements ?? [];
+      const els = raw.filter((o) => !seen.has(o.id));
+      if (raw.length === 0 || (els.length === 0 && raw.length < 100)) break;
       for (const o of els) {
         seen.add(o.id);
         prog.fetched++;
@@ -211,10 +212,10 @@ export async function syncClover(locationId: string, backfillDays?: number, onPr
       }
       if (onProgress) await onProgress(prog);
       // Advance: next page starts at the last modifiedTime seen (same-ms duplicates are filtered by `seen` / idempotency).
-      const last = els[els.length - 1].modifiedTime ?? since;
-      if (last <= since && els.length < 100) break;
+      const last = raw[raw.length - 1].modifiedTime ?? since;
+      if (raw.length < 100) break; // short page = end of window
+      if (last <= since) { since = since + 1; continue; } // >100 orders in the same ms (never happens, but don't spin)
       since = last;
-      if (els.length < 100) break;
     }
     prog.running = false;
     prog.finishedAt = new Date().toISOString();
