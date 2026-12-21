@@ -7,13 +7,16 @@ import { saveAvailability } from "@/actions/staff-app";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
-const toTime = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+const toTime = (min: number) => `${String(Math.floor((min % 1440) / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
 export default async function AvailabilityPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const viewer = await requireViewer();
   const { saved } = await searchParams;
   const rows = await db.select().from(availability).where(eq(availability.userId, viewer.id));
   const byDay = new Map(rows.map((r) => [r.weekday, r]));
+  const home = viewer.locations[0];
+  const opens = home?.opensAt ?? "07:00", closes = home?.closesAt ?? "02:30";
+  const overnight = closes <= opens;
   const note = rows.find((r) => r.note)?.note ?? "";
 
   return (
@@ -31,9 +34,9 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
                     <span className="text-[17px] font-medium">{DAYS[d]}</span>
                   </label>
                   <div className="mt-2 ml-9 flex items-center gap-2 text-[15px]">
-                    <input type="time" name={`from_${d}`} defaultValue={r ? toTime(r.startMin) : "08:00"} className="rounded-lg border border-[#d1d5db] px-2 py-1.5 bg-white" />
+                    <input type="time" name={`from_${d}`} defaultValue={r ? toTime(r.startMin) : opens} className="rounded-lg border border-[#d1d5db] px-2 py-1.5 bg-white" />
                     <span className="text-[#6b7280]">to</span>
-                    <input type="time" name={`to_${d}`} defaultValue={r ? toTime(r.endMin) : "22:00"} className="rounded-lg border border-[#d1d5db] px-2 py-1.5 bg-white" />
+                    <input type="time" name={`to_${d}`} defaultValue={r ? toTime(r.endMin) : closes} className="rounded-lg border border-[#d1d5db] px-2 py-1.5 bg-white" />
                   </div>
                 </li>
               );
@@ -44,7 +47,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
           <textarea name="note" defaultValue={note} rows={2} placeholder="e.g. exams Dec 10–14, can't do closes" className="w-full rounded-xl border border-[#d1d5db] px-3 py-2.5 text-[15px] bg-white" />
         </Card>
         <button className="w-full rounded-xl bg-[#111827] text-white text-[17px] font-semibold py-4">Save availability</button>
-        <p className="text-center text-[13px] text-[#6b7280]">Tick the days you can work and set the hours. Untick a day to say you&apos;re not available.</p>
+        <p className="text-center text-[13px] text-[#6b7280]">Tick the days you can work and set the hours. Untick a day to say you&apos;re not available.{overnight && <> The store is open {opens}–{closes} — an end time like {closes} means the early hours of the next morning.</>}</p>
       </form>
     </AppShell>
   );

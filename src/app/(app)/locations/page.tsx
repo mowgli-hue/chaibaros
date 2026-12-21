@@ -30,6 +30,8 @@ export default async function LocationsPage() {
               <select name="status" className="input" defaultValue={l.status}>{statuses.map((s) => <option key={s} value={s}>{s}</option>)}</select>
             </div>
             <div><label className="label">Labour target % of sales</label><input name="labourTargetPct" type="number" step="0.5" className="input" defaultValue={l.labourTargetPct ?? "28"} /></div>
+            <div><label className="label">Opens</label><input name="opensAt" type="time" className="input" defaultValue={l.opensAt} /></div>
+            <div><label className="label">Closes <span className="text-[#7a6a5c] font-normal">(after midnight is fine)</span></label><input name="closesAt" type="time" className="input" defaultValue={l.closesAt} /></div>
             <div className="sm:col-span-2"><button className="btn-secondary">Save</button></div>
           </form>
         ))}
@@ -47,6 +49,8 @@ export default async function LocationsPage() {
           </div>
           <div><label className="label">Status</label><select name="status" className="input" defaultValue="planning">{statuses.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
           <div><label className="label">Labour target %</label><input name="labourTargetPct" type="number" step="0.5" className="input" defaultValue="28" /></div>
+          <div><label className="label">Opens</label><input name="opensAt" type="time" className="input" defaultValue="07:00" /></div>
+          <div><label className="label">Closes</label><input name="closesAt" type="time" className="input" defaultValue="02:30" /></div>
           <div className="sm:col-span-2"><button className="btn-primary">Add store</button></div>
         </form>
       </div>

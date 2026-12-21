@@ -77,9 +77,10 @@ export async function saveAvailability(formData: FormData) {
   for (let d = 0; d < 7; d++) {
     if (!formData.get(`on_${d}`)) continue;
     const from = String(formData.get(`from_${d}`) || "07:00");
-    const to = String(formData.get(`to_${d}`) || "22:00");
-    const s = timeToMin(from), e = timeToMin(to);
-    if (e <= s) continue;
+    const to = String(formData.get(`to_${d}`) || "02:30");
+    const s = timeToMin(from);
+    let e = timeToMin(to);
+    if (e <= s) e += 1440; // ends after midnight (store closes 2:30 a.m.)
     rows.push({ userId: viewer.id, weekday: d, startMin: s, endMin: e });
   }
   const note = String(formData.get("note") ?? "").trim();

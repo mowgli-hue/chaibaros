@@ -107,6 +107,8 @@ const locationSchema = z.object({
   postalCode: z.string().optional(),
   status: z.enum(["planning", "pre_opening", "open", "closed"]),
   labourTargetPct: z.coerce.number().min(0).max(100),
+  opensAt: z.string().regex(/^\d{2}:\d{2}$/).default("07:00"),
+  closesAt: z.string().regex(/^\d{2}:\d{2}$/).default("02:30"),
 });
 
 export async function createLocation(formData: FormData) {

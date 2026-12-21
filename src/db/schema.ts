@@ -109,6 +109,9 @@ export const locations = pgTable(
     openedAt: timestamp("opened_at", { withTimezone: true }),
     /** Weekly labour target as % of sales, used by the schedule screen. */
     labourTargetPct: numeric("labour_target_pct", { precision: 5, scale: 2 }).default("28.00"),
+    /** Daily trading hours "HH:MM". closesAt earlier than opensAt means it closes after midnight (07:00 → 02:30). */
+    opensAt: text("opens_at").notNull().default("07:00"),
+    closesAt: text("closes_at").notNull().default("02:30"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

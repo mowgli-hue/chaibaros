@@ -57,6 +57,13 @@
       "when": 1797793636384,
       "tag": "0007_issues",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797814786263,
+      "tag": "0008_store_hours",
+      "breakpoints": true
     }
   ]
 }
