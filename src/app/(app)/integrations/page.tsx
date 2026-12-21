@@ -1,3 +1,5 @@
+import { readProgress } from "@/lib/clover";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { redirect } from "next/navigation";
 import { requireViewer, pickLocation, canManage } from "@/lib/access";
 import { Shell, PageTitle, Badge } from "@/components/shell";
@@ -38,6 +40,11 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <div className="text-sm space-y-2 border-t border-[var(--line)] pt-3">
               {cfg.merchantName && <div>Merchant: <b>{cfg.merchantName}</b></div>}
               <div className="text-xs text-[#7a6a5c]">Last sync: {clover.lastSyncAt ? fmtDateTime(clover.lastSyncAt) : "never"}{clover.lastError && <span className="text-red-700"> · {clover.lastError}</span>}</div>
+              {(() => { const p = readProgress(cfg as Record<string, string>); if (!p) return null; const sinceD = new Date(p.sinceMs).toLocaleDateString("en-CA"); return (
+                <div className={`text-xs rounded-lg px-3 py-2 mt-2 ${p.error ? "bg-red-50 text-red-900" : p.running ? "bg-blue-50 text-blue-900" : "bg-green-50 text-green-900"}`}>
+                  {p.running && <AutoRefresh seconds={5} />}
+                  {p.running ? "Backfill running" : p.error ? "Backfill failed" : "Last backfill done"} · since {sinceD} · fetched {p.fetched}, imported {p.imported}, skipped {p.skipped}{p.error ? ` · ${p.error}` : ""}
+                </div>); })()}
               <div className="flex flex-wrap gap-2">
                 <form action={runCloverImportMenu}><input type="hidden" name="locationId" value={active.id} /><button className="btn-secondary btn-sm">Import menu from Clover</button></form>
                 <form action={runCloverSync} className="flex gap-1 items-center"><input type="hidden" name="locationId" value={active.id} /><button className="btn-secondary btn-sm">Sync orders now</button></form>

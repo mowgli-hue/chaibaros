@@ -9,7 +9,7 @@ import bcrypt from "bcryptjs";
 import { db } from "@/db";
 import { apiClients, auditLog, locationIntegrations } from "@/db/schema";
 import { assertManage, requireViewer } from "@/lib/access";
-import { importMenu, syncClover, testConnection } from "@/lib/clover";
+import { importMenu, syncClover, testConnection, type SyncProgress } from "@/lib/clover";
 import { rebuildFacts } from "@/lib/orders";
 
 export async function connectClover(formData: FormData) {
@@ -59,8 +59,28 @@ export async function runCloverSync(formData: FormData) {
   const locationId = String(formData.get("locationId"));
   assertManage(viewer, locationId);
   const backfill = formData.get("backfillDays") ? Number(formData.get("backfillDays")) : undefined;
-  const r = await syncClover(locationId, backfill);
-  await rebuildFacts(locationId, new Date(Date.now() - Math.max(45, backfill ?? 0) * 24 * 3600 * 1000), new Date());
+  const li = await db.query.locationIntegrations.findFirst({ where: (l, { and, eq }) => and(eq(l.locationId, locationId), eq(l.provider, "clover")) });
+  if (!li) throw new Error("Clover not connected");
+  const persist = async (p: SyncProgress) => {
+    await db.update(locationIntegrations).set({ config: { ...(li.config as Record<string, string>), progress: JSON.stringify(p) } }).where(eq(locationIntegrations.id, li.id));
+  };
+  if (backfill) {
+    // Long job: run detached, poll progress on the page.
+    await persist({ running: true, fetched: 0, imported: 0, skipped: 0, startedAt: new Date().toISOString(), sinceMs: Date.now() - backfill * 86400000 });
+    void (async () => {
+      try {
+        const r = await syncClover(locationId, backfill, persist);
+        await rebuildFacts(locationId, new Date(Date.now() - backfill * 24 * 3600 * 1000), new Date());
+        await db.insert(auditLog).values({ actorId: viewer.id, locationId, entity: "integration", entityId: "clover", action: "backfill", diff: r });
+      } catch (e) {
+        console.error("[clover backfill]", e);
+      }
+    })();
+    revalidatePath("/integrations");
+    redirect(`/integrations?location=${locationId}&msg=${encodeURIComponent(`Backfill of ${backfill} days started — progress updates below.`)}`);
+  }
+  const r = await syncClover(locationId, undefined, persist);
+  await rebuildFacts(locationId, new Date(Date.now() - 45 * 24 * 3600 * 1000), new Date());
   await db.insert(auditLog).values({ actorId: viewer.id, locationId, entity: "integration", entityId: "clover", action: "sync", diff: r });
   revalidatePath("/integrations");
   revalidatePath("/orders");

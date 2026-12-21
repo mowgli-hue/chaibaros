@@ -131,83 +131,102 @@ type CloverOrder = {
 };
 
 /** Pull orders modified since the cursor. Paid (locked) orders become completed orders in our hub. */
-export async function syncClover(locationId: string, backfillDays?: number) {
+export type SyncProgress = { running: boolean; fetched: number; imported: number; skipped: number; startedAt: string; finishedAt?: string; error?: string; sinceMs: number };
+
+/** Progress of a running/last backfill is kept in config.progress (JSON string). */
+export function readProgress(cfgRaw: Record<string, string>): SyncProgress | null {
+  try { return cfgRaw.progress ? (JSON.parse(cfgRaw.progress) as SyncProgress) : null; } catch { return null; }
+}
+
+/**
+ * Pull orders modified since the cursor (or `backfillDays` ago) and upsert them.
+ * Clover pages are 100 with expansions, so we walk forward by modifiedTime
+ * (filter advances each page) and import page by page. Idempotent per order id.
+ */
+export async function syncClover(locationId: string, backfillDays?: number, onProgress?: (p: SyncProgress) => Promise<void>) {
   const { li, cfg } = await cfgFor(locationId);
-  const [loc] = await db.select().from(locations).where(eq(locations.id, locationId));
-  const since = backfillDays ? Date.now() - backfillDays * 86400000 : li.cursor ? Number(li.cursor) : Date.now() - 24 * 3600 * 1000;
+  const sinceStart = backfillDays ? Date.now() - backfillDays * 86400000 : li.cursor ? Number(li.cursor) : Date.now() - 24 * 3600 * 1000;
   const expand = "lineItems,payments,discounts,customers,refunds,lineItems.modifications";
-  let imported = 0;
-  let skipped = 0;
-  let fetched = 0;
-  let maxModified = since;
+  const prog: SyncProgress = { running: true, fetched: 0, imported: 0, skipped: 0, startedAt: new Date().toISOString(), sinceMs: sinceStart };
+  let since = sinceStart;
+  let maxModified = sinceStart;
+  const seen = new Set<string>();
   try {
-    // Page through everything modified since `since` (Clover caps limit at 1000).
-    const all: CloverOrder[] = [];
-    for (let offset = 0, page = 0; page < 200; offset += 1000, page++) {
-      const path = `/orders?filter=${encodeURIComponent(`modifiedTime>=${since}`)}&expand=${expand}&orderBy=modifiedTime%20ASC&limit=1000&offset=${offset}`;
-      const r = await clover<{ elements: CloverOrder[] }>(cfg, path);
-      all.push(...(r.elements ?? []));
-      if (!r.elements || r.elements.length < 1000) break;
-    }
-    fetched = all.length;
-    const res = { elements: all };
-    // Map Clover item ids → our item ids for this store.
+    // Map Clover item ids → our item ids for this store (once).
     const links = await db.select().from(itemLocationSettings).where(eq(itemLocationSettings.locationId, locationId));
     const byClover = new Map(links.map((l) => [l.externalIds.clover, l.itemId]).filter(([k]) => k) as [string, string][]);
     const itemIds = [...byClover.values()];
     const ourItems = itemIds.length ? await db.query.menuItems.findMany({ where: (m, { inArray }) => inArray(m.id, itemIds) }) : [];
     const skuOf = new Map(ourItems.map((i) => [i.id, i.sku]));
 
-    for (const o of res.elements) {
-      maxModified = Math.max(maxModified, o.modifiedTime ?? 0);
-      const paid = (o.payments?.elements ?? []).filter((p) => p.result === "SUCCESS" || !p.result);
-      if (o.state !== "locked" && paid.length === 0) { skipped++; continue; } // still open on the register
-      const tips = paid.reduce((a, p) => a + (p.tipAmount ?? 0), 0);
-      const tax = paid.reduce((a, p) => a + (p.taxAmount ?? 0), 0);
-      const refunded = (o.refunds?.elements ?? []).reduce((a, r) => a + r.amount, 0);
-      const lines = o.lineItems?.elements ?? [];
-      const subtotal = lines.reduce((a, l) => a + l.price * (l.unitQty ? l.unitQty / 1000 : 1) + (l.modifications?.elements ?? []).reduce((x, m) => x + m.amount, 0), 0);
-      const discount = (o.discounts?.elements ?? []).reduce((a, d) => a + (d.amount ? Math.abs(d.amount) : d.percentage ? Math.round((subtotal * d.percentage) / 100) : 0), 0);
-      const cust = o.customers?.elements?.[0];
-      const tender = paid[0]?.tender?.labelKey?.includes("cash") || paid[0]?.tender?.label?.toLowerCase().includes("cash") ? "cash" : "card";
-      await createOrder(
-        {
-          idempotency_key: `clover:${o.id}`,
-          channel: "clover",
-          external_id: o.id,
-          location_id: locationId,
-          fulfilment: { type: o.orderType?.label?.toLowerCase().includes("deliver") ? "delivery" : "dine_in" },
-          customer: cust ? { name: [cust.firstName, cust.lastName].filter(Boolean).join(" ") || undefined, phone: cust.phoneNumbers?.elements?.[0]?.phoneNumber } : undefined,
-          items: lines.map((l) => {
-            const ourId = l.item?.id ? byClover.get(l.item.id) : undefined;
-            return {
-              item_id: ourId,
-              sku: ourId ? skuOf.get(ourId) : undefined,
-              name: l.name,
-              qty: l.unitQty ? Math.max(1, Math.round(l.unitQty / 1000)) : 1,
-              unit_price_cents: l.price,
-              modifiers: (l.modifications?.elements ?? []).map((m) => ({ name: m.name, price_cents: m.amount })),
-              notes: l.note,
-            };
-          }),
-          totals: { subtotal_cents: subtotal, discount_cents: discount, gst_cents: tax, pst_cents: 0, tip_cents: tips, fee_cents: 0, commission_cents: 0, total_cents: subtotal - discount + tax + tips },
-          payment: { status: refunded > 0 ? "refunded" : "paid", provider: "clover", reference: paid[0]?.id, tender },
-          notes: o.note,
-          placed_at: new Date(o.createdTime).toISOString(),
-          status: refunded > 0 ? "refunded" : "completed",
-          raw: o,
-        },
-        null,
-      );
-      imported++;
+    for (let page = 0; page < 2000; page++) {
+      const path = `/orders?filter=${encodeURIComponent(`modifiedTime>=${since}`)}&expand=${expand}&orderBy=modifiedTime%20ASC&limit=100`;
+      const r = await clover<{ elements: CloverOrder[] }>(cfg, path);
+      const els = (r.elements ?? []).filter((o) => !seen.has(o.id));
+      if (els.length === 0) break;
+      for (const o of els) {
+        seen.add(o.id);
+        prog.fetched++;
+        maxModified = Math.max(maxModified, o.modifiedTime ?? 0);
+        const paid = (o.payments?.elements ?? []).filter((p) => p.result === "SUCCESS" || !p.result);
+        if (o.state !== "locked" && paid.length === 0) { prog.skipped++; continue; } // still open on the register
+        const tips = paid.reduce((a, p) => a + (p.tipAmount ?? 0), 0);
+        const tax = paid.reduce((a, p) => a + (p.taxAmount ?? 0), 0);
+        const refunded = (o.refunds?.elements ?? []).reduce((a, rr) => a + rr.amount, 0);
+        const lines = o.lineItems?.elements ?? [];
+        const subtotal = lines.reduce((a, l) => a + l.price * (l.unitQty ? l.unitQty / 1000 : 1) + (l.modifications?.elements ?? []).reduce((x, m) => x + m.amount, 0), 0);
+        const discount = (o.discounts?.elements ?? []).reduce((a, d) => a + (d.amount ? Math.abs(d.amount) : d.percentage ? Math.round((subtotal * d.percentage) / 100) : 0), 0);
+        const cust = o.customers?.elements?.[0];
+        const tender = paid[0]?.tender?.labelKey?.includes("cash") || paid[0]?.tender?.label?.toLowerCase().includes("cash") ? "cash" : "card";
+        await createOrder(
+          {
+            idempotency_key: `clover:${o.id}`,
+            channel: "clover",
+            external_id: o.id,
+            location_id: locationId,
+            fulfilment: { type: o.orderType?.label?.toLowerCase().includes("deliver") ? "delivery" : "dine_in" },
+            customer: cust ? { name: [cust.firstName, cust.lastName].filter(Boolean).join(" ") || undefined, phone: cust.phoneNumbers?.elements?.[0]?.phoneNumber } : undefined,
+            items: lines.map((l) => {
+              const ourId = l.item?.id ? byClover.get(l.item.id) : undefined;
+              return {
+                item_id: ourId,
+                sku: ourId ? skuOf.get(ourId) : undefined,
+                name: l.name,
+                qty: l.unitQty ? Math.max(1, Math.round(l.unitQty / 1000)) : 1,
+                unit_price_cents: l.price,
+                modifiers: (l.modifications?.elements ?? []).map((m) => ({ name: m.name, price_cents: m.amount })),
+                notes: l.note,
+              };
+            }),
+            totals: { subtotal_cents: subtotal, discount_cents: discount, gst_cents: tax, pst_cents: 0, tip_cents: tips, fee_cents: 0, commission_cents: 0, total_cents: subtotal - discount + tax + tips },
+            payment: { status: refunded > 0 ? "refunded" : "paid", provider: "clover", reference: paid[0]?.id, tender },
+            notes: o.note,
+            placed_at: new Date(o.createdTime).toISOString(),
+            status: refunded > 0 ? "refunded" : "completed",
+            raw: o,
+          },
+          null,
+        );
+        prog.imported++;
+      }
+      if (onProgress) await onProgress(prog);
+      // Advance: next page starts at the last modifiedTime seen (same-ms duplicates are filtered by `seen` / idempotency).
+      const last = els[els.length - 1].modifiedTime ?? since;
+      if (last <= since && els.length < 100) break;
+      since = last;
+      if (els.length < 100) break;
     }
-    await db.update(locationIntegrations).set({ status: "connected", lastSyncAt: new Date(), lastError: null, cursor: String(maxModified) }).where(eq(locationIntegrations.id, li.id));
+    prog.running = false;
+    prog.finishedAt = new Date().toISOString();
+    await db.update(locationIntegrations).set({ status: "connected", lastSyncAt: new Date(), lastError: null, cursor: String(maxModified), config: { ...(li.config as Record<string, string>), progress: JSON.stringify(prog) } }).where(eq(locationIntegrations.id, li.id));
   } catch (e) {
-    await db.update(locationIntegrations).set({ status: "error", lastError: e instanceof Error ? e.message : String(e) }).where(eq(locationIntegrations.id, li.id));
+    prog.running = false;
+    prog.error = e instanceof Error ? e.message : String(e);
+    prog.finishedAt = new Date().toISOString();
+    await db.update(locationIntegrations).set({ status: "error", lastError: prog.error, config: { ...(li.config as Record<string, string>), progress: JSON.stringify(prog) } }).where(eq(locationIntegrations.id, li.id));
     throw e;
   }
-  void loc;
-  return { fetched, imported, skipped, cursor: maxModified };
+  return { fetched: prog.fetched, imported: prog.imported, skipped: prog.skipped, cursor: maxModified };
 }
 
 /** Best effort: mirror a sold-out toggle to Clover so the register matches. */
