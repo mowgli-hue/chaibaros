@@ -10,7 +10,7 @@ import { env } from "@/lib/env";
 const ROLE_LABEL: Record<string, string> = { franchisor: "Franchisor", owner: "Owner", manager: "Store manager", shift_lead: "Shift manager", staff: "Staff" };
 const ROLE_ORDER = ["franchisor", "owner", "manager", "shift_lead", "staff"];
 
-export default async function TeamPage({ searchParams }: { searchParams: Promise<{ location?: string; add?: string }> }) {
+export default async function TeamPage({ searchParams }: { searchParams: Promise<{ location?: string; add?: string; added?: string; pin?: string }> }) {
   const viewer = await requireViewer();
   const sp = await searchParams;
   const active = pickLocation(viewer, sp.location);
@@ -39,12 +39,22 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         actions={<Link href={`/staff${q}&add=1`} className="btn-primary btn-sm">Add person</Link>}
       />
 
+      {sp.added && sp.pin && (
+        <div className="mb-6 rounded-xl border border-green-200 bg-green-50 px-5 py-4 flex items-center gap-4">
+          <div>
+            <div className="font-medium">{sp.added} added.</div>
+            <div className="text-[13px] text-[#374151]">Their PIN is <span className="font-mono text-[16px] font-semibold tracking-widest">{sp.pin}</span> — tell them in person. It is shown once; use Reset if it is lost.</div>
+          </div>
+          <Link href={`/staff${q}`} className="ml-auto text-[13px] underline">Dismiss</Link>
+        </div>
+      )}
+
       {sp.add && (
         <form action={addTeamMember} className="card mb-6 grid gap-3 md:grid-cols-4 items-end">
           <div className="md:col-span-4 flex items-baseline justify-between"><h2 className="font-semibold">Add person</h2><Link href={`/staff${q}`} className="text-[13px] underline">Cancel</Link></div>
           <div><label className="label">Full name</label><input name="name" className="input" required autoFocus /></div>
           <div><label className="label">Mobile</label><input name="phone" type="tel" className="input" placeholder="604 555 0123" required /></div>
-          <div><label className="label">PIN (4–6 digits)</label><input name="pin" inputMode="numeric" pattern="\d{4,6}" className="input" placeholder="last 4 of mobile" required /></div>
+          <div><label className="label">PIN (optional)</label><input name="pin" inputMode="numeric" pattern="\d{4,6}" className="input" placeholder="blank = random, shown once" /></div>
           <div><label className="label">Role</label>
             <select name="role" className="input" defaultValue="staff">
               <option value="staff">Staff</option>
@@ -65,7 +75,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           </div>
           <div className="md:col-span-4 flex items-center gap-3">
             <button className="btn-primary">Add to team</button>
-            <span className="text-[12px] text-[#6b7280]">Tell them the PIN in person; they can change it under Me in the app.</span>
+            <span className="text-[12px] text-[#6b7280]">Leave the PIN blank and a random one is generated. Tell them in person; they can change it under Me in the app.</span>
           </div>
         </form>
       )}

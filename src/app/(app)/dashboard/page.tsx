@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireViewer, pickLocation, canManage, RoleRank } from "@/lib/access";
 import { Shell, PageTitle, Badge } from "@/components/shell";
 import { locationHealth } from "@/lib/queries";
-import { todayForLocation, CHANNEL_LABEL } from "@/lib/today";
+import { todayForLocation, CHANNEL_LABEL, connectedPosLocations } from "@/lib/today";
 import { fmtTime, money } from "@/lib/dates";
 import { ISSUE_STATUS_LABEL } from "@/lib/issues";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -20,10 +20,12 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   }
   const manages = canManage(viewer, active.id);
   const others = viewer.locations.filter((l) => l.id !== active.id && RoleRank[l.role] >= RoleRank.manager);
-  const [t, health] = await Promise.all([
+  const [t, health, pos] = await Promise.all([
     todayForLocation(active.id),
     others.length ? locationHealth(others.map((l) => l.id)) : Promise.resolve({}),
+    connectedPosLocations([active.id, ...others.map((l) => l.id)]),
   ]);
+  const hasPos = pos.has(active.id);
   const now = new Date();
   const q = `?location=${active.id}`;
   const dayLabel = now.toLocaleDateString("en-CA", { weekday: "long", day: "numeric", month: "long" });
@@ -45,7 +47,11 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
       />
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 mb-6">
-        <Tile label="Sales today" value={money(t.totalCents)} sub={`${t.totalOrders} orders${vsYesterday != null ? ` · ${vsYesterday >= 0 ? "+" : ""}${vsYesterday}% vs yesterday at this time` : ""}`} />
+        {hasPos || t.totalOrders > 0 ? (
+          <Tile label="Sales today" value={money(t.totalCents)} sub={`${t.totalOrders} orders${vsYesterday != null ? ` · ${vsYesterday >= 0 ? "+" : ""}${vsYesterday}% vs yesterday at this time` : ""}`} />
+        ) : (
+          <Tile label="Sales today" value="Data unavailable" small sub="no POS connected" tone="warn" href={manages ? `/integrations${q}` : undefined} />
+        )}
         <Tile label="Live orders" value={String(t.liveOrders)} tone={t.liveOrders > 8 ? "warn" : undefined} sub={peakHour ? `busiest hour so far ${fmtHour(peakHour.hour)} (${peakHour.n})` : "no orders yet"} />
         <Tile label="On the floor" value={String(t.onFloor.length)} sub={missing.length ? `${missing.length} scheduled, not clocked in` : scheduledNow.length ? `${scheduledNow.length} scheduled now` : "nobody scheduled right now"} tone={missing.length ? "warn" : undefined} />
         <Tile label="Open problems" value={String(t.problems.length)} tone={t.problems.some((p) => p.priority === "urgent") ? "bad" : t.problems.length ? "warn" : undefined} sub={t.problems.some((p) => p.priority === "urgent") ? "one is urgent" : "all under control"} />
@@ -57,7 +63,9 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
             <h2 className="font-semibold">Orders by hour</h2>
             <span className="text-[12px] text-[#6b7280]">business day from 5 a.m.</span>
           </div>
-          {t.byHour.length === 0 ? (
+          {!hasPos && t.byHour.length === 0 ? (
+            <p className="text-sm text-amber-800">Data unavailable — this store has no POS feed yet.{manages && <> <Link className="underline" href={`/integrations${q}`}>Connect Clover</Link>.</>}</p>
+          ) : t.byHour.length === 0 ? (
             <p className="text-sm text-[#6b7280]">Nothing yet today.</p>
           ) : (
             <div className="flex items-end gap-1 h-28">
@@ -158,7 +166,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
                     <span className="font-medium">{l.name}</span>
                     {l.status !== "open" && <Badge tone="info">{l.status.replace("_", "-")}</Badge>}
                   </div>
-                  <div className="text-[13px] text-[#6b7280] mt-1">{money(h?.todayGrossCents ?? 0)} · {h?.todayOrders ?? 0} orders · {h?.clockedInNow ?? 0} on floor{h?.liveOrders ? ` · ${h.liveOrders} live` : ""}{h?.openShifts ? ` · ${h.openShifts} open shifts` : ""}</div>
+                  <div className="text-[13px] text-[#6b7280] mt-1">{pos.has(l.id) || (h?.todayOrders ?? 0) > 0 ? `${money(h?.todayGrossCents ?? 0)} · ${h?.todayOrders ?? 0} orders` : <span className="text-amber-800">Sales: data unavailable</span>} · {h?.clockedInNow ?? 0} on floor{h?.liveOrders ? ` · ${h.liveOrders} live` : ""}{h?.openShifts ? ` · ${h.openShifts} open shifts` : ""}</div>
                 </Link>
               );
             })}
@@ -169,15 +177,16 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   );
 }
 
-function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "warn" | "bad" }) {
+function Tile({ label, value, sub, tone, small, href }: { label: string; value: string; sub?: string; tone?: "warn" | "bad"; small?: boolean; href?: string }) {
   const color = tone === "bad" ? "text-red-700" : tone === "warn" ? "text-amber-700" : "text-[#111827]";
-  return (
-    <div className="card !p-4">
+  const body = (
+    <>
       <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">{label}</div>
-      <div className={`text-[26px] font-semibold tracking-tight leading-tight mt-1 ${color}`}>{value}</div>
+      <div className={`${small ? "text-[17px]" : "text-[26px]"} font-semibold tracking-tight leading-tight mt-1 ${color}`}>{value}</div>
       {sub && <div className="text-[12px] text-[#6b7280] mt-0.5">{sub}</div>}
-    </div>
+    </>
   );
+  return href ? <Link href={href} className="card !p-4 hover:border-[#9ca3af]">{body}</Link> : <div className="card !p-4">{body}</div>;
 }
 
 function fmtClock(hhmm: string) {

@@ -1,5 +1,7 @@
 "use server";
 
+import crypto from "node:crypto";
+
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -9,6 +11,7 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { auditLog, employeeProfiles, invites, locations, memberships, users } from "@/db/schema";
 import { assertManage, canSeePay, requireViewer } from "@/lib/access";
+import { revokeAllStaffTokens } from "@/lib/staff-session";
 import { env } from "@/lib/env";
 import { sendMail, layout, button } from "@/lib/mail";
 import { assignEmployeeNumber } from "@/lib/employee";
@@ -141,6 +144,7 @@ export async function deactivateUser(formData: FormData) {
   const locIds = rows.map((r) => r.locationId).filter((x): x is string => Boolean(x));
   locIds.forEach((id) => assertManage(viewer, id));
   await db.update(users).set({ active: false, pinHash: null }).where(eq(users.id, userId));
+  await revokeAllStaffTokens(userId);
   await db.update(employeeProfiles).set({ endDate: new Date() }).where(eq(employeeProfiles.userId, userId));
   await db.insert(auditLog).values({ actorId: viewer.id, entity: "user", entityId: userId, action: "deactivate" });
   revalidatePath("/staff");
@@ -159,6 +163,9 @@ export async function setPin(formData: FormData) {
     locIds.forEach((id) => assertManage(viewer, id));
   }
   await db.update(users).set({ pinHash: await bcrypt.hash(pin, 10) }).where(eq(users.id, userId));
+  // A manager's reset signs the person out everywhere; changing your own PIN keeps your current phone signed in.
+  if (userId !== viewer.id) await revokeAllStaffTokens(userId);
+  await db.insert(auditLog).values({ actorId: viewer.id, entity: "user", entityId: userId, action: userId === viewer.id ? "pin_change" : "pin_reset" });
   revalidatePath("/staff");
   revalidatePath("/me");
 }
@@ -207,7 +214,7 @@ const memberSchema = z.object({
   name: z.string().trim().min(1),
   phone: z.string().trim().min(7),
   email: z.string().trim().email().optional().or(z.literal("")),
-  pin: z.string().regex(/^\d{4,6}$/, "PIN must be 4–6 digits"),
+  pin: z.string().regex(/^\d{4,6}$/, "PIN must be 4–6 digits").optional().or(z.literal("")),
   role: z.enum(["manager", "shift_lead", "staff"]),
   position: z.string().trim().optional(),
   locationIds: z.array(z.string()).min(1),
@@ -220,7 +227,7 @@ export async function addTeamMember(formData: FormData) {
     name: formData.get("name"),
     phone: formData.get("phone"),
     email: formData.get("email") || "",
-    pin: formData.get("pin"),
+    pin: formData.get("pin") || "",
     role: formData.get("role"),
     position: formData.get("position") || undefined,
     locationIds: formData.getAll("locationIds").map(String),
@@ -236,11 +243,14 @@ export async function addTeamMember(formData: FormData) {
   if (existing) throw new Error(`${existing.name ?? "Someone"} already has this ${existing.phone === phone ? "mobile number" : "email"}. Add them to the store from their row instead.`);
 
   const [loc] = await db.select().from(locations).where(eq(locations.id, d.locationIds[0]));
-  const [user] = await db.insert(users).values({ name: d.name, phone, email, emailVerified: email ? new Date() : null, pinHash: await bcrypt.hash(d.pin, 10) }).returning();
+  // Blank PIN → a random one, shown once on the Team page (never last-4-of-mobile: anyone with the number could sign in).
+  const pin = d.pin || String(crypto.randomInt(0, 10000)).padStart(4, "0");
+  const [user] = await db.insert(users).values({ name: d.name, phone, email, emailVerified: email ? new Date() : null, pinHash: await bcrypt.hash(pin, 10) }).returning();
   await db.insert(memberships).values(d.locationIds.map((locationId) => ({ userId: user.id, role: d.role, locationId })));
   await db.insert(employeeProfiles).values({ userId: user.id, organizationId: loc.organizationId, position: d.position ?? null, hourlyRateCents: d.hourlyRate != null ? Math.round(d.hourlyRate * 100) : null, startDate: new Date() });
   await assignEmployeeNumber(user.id, loc.organizationId);
   await db.insert(auditLog).values({ actorId: viewer.id, locationId: d.locationIds[0], entity: "user", entityId: user.id, action: "create", diff: { role: d.role, via: "phone+pin" } });
   revalidatePath("/staff");
   revalidatePath("/team");
+  redirect(`/staff?location=${d.locationIds[0]}&added=${encodeURIComponent(user.name ?? "")}&pin=${pin}`);
 }

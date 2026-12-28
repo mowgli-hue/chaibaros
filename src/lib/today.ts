@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql, sum } from "drizzle-orm";
 import { db } from "@/db";
-import { orders, shifts, timeEntries, users, employeeProfiles } from "@/db/schema";
+import { orders, shifts, timeEntries, users, employeeProfiles, locationIntegrations } from "@/db/schema";
 import { listIssues } from "./issues";
 
 /** The store's business day. Stores run 7:00 → 2:30, so "today" starts at 5 a.m. local and
@@ -15,6 +15,16 @@ export function businessDayRange(now = new Date()) {
 }
 
 export type ChannelRow = { channel: string; n: number; netCents: number };
+
+/** Stores with a live POS feed. Anything else shows "Data unavailable", never $0. */
+export async function connectedPosLocations(locationIds: string[]) {
+  if (!locationIds.length) return new Set<string>();
+  const rows = await db
+    .select({ locationId: locationIntegrations.locationId })
+    .from(locationIntegrations)
+    .where(and(inArray(locationIntegrations.locationId, locationIds), eq(locationIntegrations.provider, "clover"), sql`${locationIntegrations.status} <> 'disconnected'`));
+  return new Set(rows.map((r) => r.locationId));
+}
 
 export async function todayForLocation(locationId: string, now = new Date()) {
   const { start, end } = businessDayRange(now);

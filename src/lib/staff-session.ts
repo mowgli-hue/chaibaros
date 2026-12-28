@@ -22,3 +22,8 @@ export async function userFromStaffToken(token: string) {
 export async function revokeStaffTokenByValue(token: string) {
   await db.update(staffTokens).set({ revokedAt: new Date() }).where(eq(staffTokens.tokenHash, hash(token)));
 }
+
+/** Sign the person out of every phone: called on PIN reset and deactivation. */
+export async function revokeAllStaffTokens(userId: string) {
+  await db.update(staffTokens).set({ revokedAt: new Date() }).where(and(eq(staffTokens.userId, userId), isNull(staffTokens.revokedAt)));
+}
