@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireViewer, pickLocation, canManage, RoleRank } from "@/lib/access";
 import { Shell, PageTitle, Badge } from "@/components/shell";
 import { locationHealth } from "@/lib/queries";
-import { todayForLocation, CHANNEL_LABEL, connectedPosLocations } from "@/lib/today";
+import { todayForLocation, CHANNEL_LABEL, posFeedStates, feedLabel } from "@/lib/today";
 import { fmtTime, money } from "@/lib/dates";
 import { ISSUE_STATUS_LABEL } from "@/lib/issues";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -20,12 +20,14 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   }
   const manages = canManage(viewer, active.id);
   const others = viewer.locations.filter((l) => l.id !== active.id && RoleRank[l.role] >= RoleRank.manager);
-  const [t, health, pos] = await Promise.all([
+  const [t, health, feeds] = await Promise.all([
     todayForLocation(active.id),
     others.length ? locationHealth(others.map((l) => l.id)) : Promise.resolve({}),
-    connectedPosLocations([active.id, ...others.map((l) => l.id)]),
+    posFeedStates([active.id, ...others.map((l) => l.id)]),
   ]);
-  const hasPos = pos.has(active.id);
+  const feed = feeds[active.id];
+  const hasPos = feed.state !== "disconnected";
+  const pos = new Set(Object.entries(feeds).filter(([, f]) => f.state !== "disconnected").map(([id]) => id));
   const now = new Date();
   const q = `?location=${active.id}`;
   const dayLabel = now.toLocaleDateString("en-CA", { weekday: "long", day: "numeric", month: "long" });
@@ -42,7 +44,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
       <AutoRefresh seconds={60} />
       <PageTitle
         title={active.name}
-        subtitle={<>{dayLabel} · open {fmtClock(active.opensAt)} – {fmtClock(active.closesAt)}{active.status !== "open" && <> · <Badge tone="info">{active.status.replace("_", "-")}</Badge></>}</>}
+        subtitle={<>{dayLabel} · open {fmtClock(active.opensAt)} – {fmtClock(active.closesAt)}{active.status !== "open" && <> · <Badge tone="info">{active.status.replace("_", "-")}</Badge></>} · <span className={feed.state === "live" ? "text-green-700" : "text-amber-700"}>{feedLabel(feed)}</span></>}
         actions={manages ? <div className="flex gap-2"><Link href={`/schedule${q}`} className="btn-secondary btn-sm">Schedule</Link><Link href={`/orders${q}`} className="btn-primary btn-sm">Orders</Link></div> : undefined}
       />
 

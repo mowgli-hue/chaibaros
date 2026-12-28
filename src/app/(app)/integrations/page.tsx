@@ -39,7 +39,8 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           {clover && clover.status !== "disconnected" && (
             <div className="text-sm space-y-2 border-t border-[var(--line)] pt-3">
               {cfg.merchantName && <div>Merchant: <b>{cfg.merchantName}</b></div>}
-              <div className="text-xs text-[#6b7280]">Last sync: {clover.lastSyncAt ? fmtDateTime(clover.lastSyncAt) : "never"}{clover.lastError && <span className="text-red-700"> · {clover.lastError}</span>}</div>
+              <div className="text-xs text-[#6b7280]">Last sync: {clover.lastSyncAt ? fmtDateTime(clover.lastSyncAt) : "never"}{clover.lastSyncAt && Date.now() - clover.lastSyncAt.getTime() > 15 * 60000 && <span className="text-amber-700"> · delayed (expected every 3 min)</span>}{clover.lastError && <span className="text-red-700"> · {clover.lastError}</span>}</div>
+              <div className="text-xs text-[#6b7280] mt-1">Orders arriving through Clover from Uber Eats, DoorDash, Skip or App Thru are recognised by their order type and recorded under that channel automatically.</div>
               {(() => { const p = readProgress(cfg as Record<string, string>); if (!p) return null; const sinceD = new Date(p.sinceMs).toLocaleDateString("en-CA"); return (
                 <div className={`text-xs rounded-lg px-3 py-2 mt-2 ${p.error ? "bg-red-50 text-red-900" : p.running ? "bg-blue-50 text-blue-900" : "bg-green-50 text-green-900"}`}>
                   {p.running && <AutoRefresh seconds={5} />}

@@ -16,14 +16,37 @@ export function businessDayRange(now = new Date()) {
 
 export type ChannelRow = { channel: string; n: number; netCents: number };
 
-/** Stores with a live POS feed. Anything else shows "Data unavailable", never $0. */
-export async function connectedPosLocations(locationIds: string[]) {
-  if (!locationIds.length) return new Set<string>();
+export type FeedState = { state: "live" | "delayed" | "error" | "disconnected"; lastSyncAt: Date | null; minutesAgo: number | null; error: string | null };
+
+/** State of each store's POS feed. "live" = synced in the last 15 minutes. Anything else is said out loud, never shown as $0. */
+export async function posFeedStates(locationIds: string[]): Promise<Record<string, FeedState>> {
+  const out: Record<string, FeedState> = {};
+  for (const id of locationIds) out[id] = { state: "disconnected", lastSyncAt: null, minutesAgo: null, error: null };
+  if (!locationIds.length) return out;
   const rows = await db
-    .select({ locationId: locationIntegrations.locationId })
+    .select({ locationId: locationIntegrations.locationId, status: locationIntegrations.status, lastSyncAt: locationIntegrations.lastSyncAt, lastError: locationIntegrations.lastError })
     .from(locationIntegrations)
-    .where(and(inArray(locationIntegrations.locationId, locationIds), eq(locationIntegrations.provider, "clover"), sql`${locationIntegrations.status} <> 'disconnected'`));
-  return new Set(rows.map((r) => r.locationId));
+    .where(and(inArray(locationIntegrations.locationId, locationIds), eq(locationIntegrations.provider, "clover")));
+  for (const r of rows) {
+    if (r.status === "disconnected") continue;
+    const mins = r.lastSyncAt ? Math.round((Date.now() - r.lastSyncAt.getTime()) / 60000) : null;
+    const state: FeedState["state"] = r.status === "error" ? "error" : mins != null && mins <= 15 ? "live" : "delayed";
+    out[r.locationId] = { state, lastSyncAt: r.lastSyncAt, minutesAgo: mins, error: r.lastError ?? null };
+  }
+  return out;
+}
+
+/** Stores with a POS feed at all (live, delayed or erroring). */
+export async function connectedPosLocations(locationIds: string[]) {
+  const states = await posFeedStates(locationIds);
+  return new Set(Object.entries(states).filter(([, s]) => s.state !== "disconnected").map(([id]) => id));
+}
+
+export function feedLabel(f: FeedState) {
+  if (f.state === "live") return `Clover feed live · synced ${f.minutesAgo === 0 ? "just now" : `${f.minutesAgo} min ago`}`;
+  if (f.state === "delayed") return `Clover feed delayed · last sync ${f.minutesAgo != null ? `${f.minutesAgo} min ago` : "never"}`;
+  if (f.state === "error") return `Clover feed error · ${f.error ?? "see Integrations"}`;
+  return "No POS feed · data unavailable";
 }
 
 export async function todayForLocation(locationId: string, now = new Date()) {

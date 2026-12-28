@@ -10,7 +10,7 @@
  */
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { itemLocationSettings, locationIntegrations, locations, menuCategories, menuItems, modifierGroups, modifiers, itemModifierGroups } from "@/db/schema";
+import { itemLocationSettings, locationIntegrations, locations, menuCategories, menuItems, modifierGroups, modifiers, itemModifierGroups, orders } from "@/db/schema";
 import { createOrder } from "./orders";
 
 type CloverCfg = { merchantId: string; apiToken: string; region?: "prod" | "sandbox" };
@@ -122,6 +122,9 @@ type CloverOrder = {
   state?: string; // open | locked
   total?: number;
   note?: string;
+  title?: string;
+  externalReferenceId?: string;
+  employee?: { id?: string; name?: string };
   orderType?: { labelKey?: string; label?: string };
   lineItems?: { elements: Array<{ id: string; name: string; price: number; unitQty?: number; note?: string; item?: { id: string }; modifications?: { elements: Array<{ name: string; amount: number }> } }> };
   payments?: { elements: Array<{ id: string; amount: number; tipAmount?: number; taxAmount?: number; result?: string; tender?: { label?: string; labelKey?: string } }> };
@@ -129,6 +132,25 @@ type CloverOrder = {
   customers?: { elements: Array<{ firstName?: string; lastName?: string; phoneNumbers?: { elements: { phoneNumber: string }[] } }> };
   refunds?: { elements: Array<{ amount: number }> };
 };
+
+/**
+ * Which channel a Clover order came from. Clover's native Uber Eats / DoorDash links and the
+ * Deliverect / OrderOut apps tag orders by order type, title, note, employee or external
+ * reference; anything unrecognised is the counter.
+ */
+export type CloverChannel = "clover" | "uber_eats" | "doordash" | "skip" | "app_thru" | "other";
+export function channelFromClover(o: Pick<CloverOrder, "orderType" | "note" | "title" | "employee" | "externalReferenceId">): { channel: CloverChannel; fulfilment: "delivery" | "pickup" | "dine_in" } {
+  const text = [o.orderType?.label, o.orderType?.labelKey, o.title, o.note, o.employee?.name, o.externalReferenceId].filter(Boolean).join(" ").toLowerCase();
+  let channel: CloverChannel = "clover";
+  if (/uber/.test(text)) channel = "uber_eats";
+  else if (/door\s*dash/.test(text)) channel = "doordash";
+  else if (/skip/.test(text)) channel = "skip";
+  else if (/app\s*thru/.test(text)) channel = "app_thru";
+  else if (/deliverect|orderout|online order|3rd party|third party/.test(text)) channel = "other";
+  const label = (o.orderType?.label ?? "").toLowerCase();
+  const fulfilment = channel !== "clover" ? (/pick\s*up|take\s*out|takeaway/.test(label) ? "pickup" : "delivery") : /deliver/.test(label) ? "delivery" : /pick\s*up|take\s*out|takeaway|to go/.test(label) ? "pickup" : "dine_in";
+  return { channel, fulfilment };
+}
 
 /** Pull orders modified since the cursor. Paid (locked) orders become completed orders in our hub. */
 export type SyncProgress = { running: boolean; fetched: number; imported: number; skipped: number; startedAt: string; finishedAt?: string; error?: string; sinceMs: number };
@@ -146,7 +168,7 @@ export function readProgress(cfgRaw: Record<string, string>): SyncProgress | nul
 export async function syncClover(locationId: string, backfillDays?: number, onProgress?: (p: SyncProgress) => Promise<void>) {
   const { li, cfg } = await cfgFor(locationId);
   const sinceStart = backfillDays ? Date.now() - backfillDays * 86400000 : li.cursor ? Number(li.cursor) : Date.now() - 24 * 3600 * 1000;
-  const expand = "lineItems,payments,discounts,customers,refunds,lineItems.modifications";
+  const expand = "lineItems,payments,discounts,customers,refunds,lineItems.modifications,employee,orderType";
   const prog: SyncProgress = { running: true, fetched: 0, imported: 0, skipped: 0, startedAt: new Date().toISOString(), sinceMs: sinceStart };
   let since = sinceStart;
   let maxModified = sinceStart;
@@ -179,13 +201,14 @@ export async function syncClover(locationId: string, backfillDays?: number, onPr
         const discount = (o.discounts?.elements ?? []).reduce((a, d) => a + (d.amount ? Math.abs(d.amount) : d.percentage ? Math.round((subtotal * d.percentage) / 100) : 0), 0);
         const cust = o.customers?.elements?.[0];
         const tender = paid[0]?.tender?.labelKey?.includes("cash") || paid[0]?.tender?.label?.toLowerCase().includes("cash") ? "cash" : "card";
-        await createOrder(
+        const src = channelFromClover(o);
+        const res = await createOrder(
           {
             idempotency_key: `clover:${o.id}`,
-            channel: "clover",
+            channel: src.channel,
             external_id: o.id,
             location_id: locationId,
-            fulfilment: { type: o.orderType?.label?.toLowerCase().includes("deliver") ? "delivery" : "dine_in" },
+            fulfilment: { type: src.fulfilment },
             customer: cust ? { name: [cust.firstName, cust.lastName].filter(Boolean).join(" ") || undefined, phone: cust.phoneNumbers?.elements?.[0]?.phoneNumber } : undefined,
             items: lines.map((l) => {
               const ourId = l.item?.id ? byClover.get(l.item.id) : undefined;
@@ -208,6 +231,10 @@ export async function syncClover(locationId: string, backfillDays?: number, onPr
           },
           null,
         );
+        // An order imported earlier as plain "clover" that Clover now shows as a delivery-app order: reclassify in place.
+        if (!res.created && res.order.channel !== src.channel && src.channel !== "clover") {
+          await db.update(orders).set({ channel: src.channel, fulfilment: src.fulfilment }).where(eq(orders.id, res.order.id));
+        }
         prog.imported++;
       }
       if (onProgress) await onProgress(prog);
