@@ -7,7 +7,7 @@ import { requireViewer, pickLocation } from "@/lib/access";
 import { Shell, PageTitle, Badge } from "@/components/shell";
 import { money } from "@/lib/dates";
 import { mailConfigured } from "@/lib/mail-ingest";
-import { fetchMailNow } from "@/actions/inbox";
+import { fetchMailNow, reclassifyInbox } from "@/actions/inbox";
 
 const KIND_LABEL: Record<string, string> = {
   uber_statement: "Uber Eats statement", doordash_payout: "DoorDash payout", skip_statement: "Skip statement",
@@ -15,17 +15,22 @@ const KIND_LABEL: Record<string, string> = {
 };
 const MONEY_KINDS = ["uber_statement", "doordash_payout", "skip_statement", "etransfer_in", "etransfer_out", "invoice"];
 
-export default async function InboxPage({ searchParams }: { searchParams: Promise<{ location?: string; kind?: string; msg?: string }> }) {
+export default async function InboxPage({ searchParams }: { searchParams: Promise<{ location?: string; kind?: string; msg?: string; people?: string }> }) {
   const viewer = await requireViewer();
   if (!viewer.isOwner && !viewer.isFranchisor) redirect("/dashboard");
   const sp = await searchParams;
   const active = pickLocation(viewer, sp.location);
   const kinds = sp.kind ? [sp.kind] : MONEY_KINDS;
-  const rows = await db.query.inboxMessages.findMany({
+  const all = await db.query.inboxMessages.findMany({
     where: inArray(inboxMessages.kind, kinds as (typeof inboxMessages.kind.enumValues)[number][]),
     orderBy: [desc(inboxMessages.receivedAt)],
-    limit: 200,
+    limit: 400,
   });
+  // Transfers to individuals are usually wages, which live in QuickBooks: hidden unless asked for.
+  const showPeople = sp.people === "1";
+  const isPersonal = (m: (typeof all)[number]) => m.kind === "etransfer_out" && (m.parsed as { personal?: boolean })?.personal === true;
+  const hiddenPeople = all.filter(isPersonal).length;
+  const rows = (showPeople ? all : all.filter((m) => !isPersonal(m))).slice(0, 200);
   const counts = await db.select({ kind: inboxMessages.kind, n: sql<number>`count(*)::int`, cents: sql<number>`coalesce(sum(${inboxMessages.amountCents}),0)::int` }).from(inboxMessages).groupBy(inboxMessages.kind);
   const locNames = new Map(viewer.locations.map((l) => [l.id, l.name]));
   const q = active ? `?location=${active.id}` : "";
@@ -35,9 +40,10 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       <PageTitle
         title="Inbox"
         subtitle={mailConfigured() ? "Money mail from thechaibarbc@gmail.com, read every 15 minutes: platform statements, e-Transfers, supplier invoices." : "Not connected yet: add GMAIL_USER and GMAIL_APP_PASSWORD in Railway and this fills itself."}
-        actions={<form action={fetchMailNow}><button className="btn-primary btn-sm">Fetch now</button></form>}
+        actions={<div className="flex gap-2"><form action={reclassifyInbox}><button className="btn-secondary btn-sm">Re-classify</button></form><form action={fetchMailNow}><button className="btn-primary btn-sm">Fetch now</button></form></div>}
       />
       {sp.msg && <div className="mb-4 rounded-lg bg-[#eef2ff] text-[#1e3a8a] text-[13px] px-4 py-2">{sp.msg}</div>}
+      {hiddenPeople > 0 && !showPeople && <div className="mb-4 text-[13px] text-[#6b7280]">{hiddenPeople} e-Transfers to individuals are hidden (wages belong in QuickBooks). <Link className="underline" href={`/inbox${q}${q ? "&" : "?"}people=1${sp.kind ? `&kind=${sp.kind}` : ""}`}>Show them</Link>.</div>}
 
       <div className="flex flex-wrap gap-2 mb-5">
         <Link href={`/inbox${q}`} className={`btn-secondary btn-sm ${!sp.kind ? "!bg-[#111827] !text-white" : ""}`}>Money</Link>

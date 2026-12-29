@@ -24,11 +24,25 @@ const money = (s: string) => Math.round(parseFloat(s.replace(/[^0-9.]/g, "")) * 
 const first = (re: RegExp, text: string) => text.match(re)?.[1];
 
 /** Classify by sender and subject; body only as a tie-breaker. */
+/** Payroll never enters the system: QuickBooks Payroll receipts, pay statements, T4/ROE mail are skipped, not stored. */
+export function isPayrollMail(from: string, subject: string) {
+  const f = from.toLowerCase(), s = subject.toLowerCase();
+  return /qbopayroll|payroll/.test(f) || /payroll|pay ?statement|pay ?stub|paystub|\bt4\b|record of employment|\broe\b/.test(s);
+}
+
+const COMPANY_WORDS = /\b(ltd|ltd\.|inc|inc\.|corp|corporation|limited|co\.|company|foods|solutions|mechanical|electrical|drywall|automotive|services|systems|technologies|transport|transportation|control|cleaning|linen|supply|supplies|wholesale|trading|enterprises|holdings|group|bank|hydro|fortis|city of|canada|bc)\b/i;
+/** A transfer to a person rather than a business. Shown separately; the roster will refine this. */
+export function looksPersonal(name: string | null | undefined) {
+  if (!name) return false;
+  return !COMPANY_WORDS.test(name);
+}
+
 export function classify(from: string, subject: string, body: string): Kind {
   const f = from.toLowerCase(), s = subject.toLowerCase(), b = body.slice(0, 4000).toLowerCase();
   if (/interac|payments\.interac\.ca/.test(f) || /interac e-?transfer/.test(s)) {
-    if (/sent you|you received|has been deposited|deposited into/.test(s + " " + b)) return "etransfer_in";
-    if (/you sent|has accepted|has been accepted|your transfer to/.test(s + " " + b)) return "etransfer_out";
+    if (/your \$[0-9][0-9,.]* transfer to|you sent|has accepted your transfer|your transfer to|transfer you sent/.test(s)) return "etransfer_out";
+    if (/you've received|you have received|received \$|sent you|deposited into your/.test(s)) return "etransfer_in";
+    if (/your \$[0-9][0-9,.]* transfer to|you sent|has accepted your transfer/.test(b)) return "etransfer_out";
     return "etransfer_in";
   }
   if (/uber/.test(f)) {
@@ -47,7 +61,8 @@ export function classify(from: string, subject: string, body: string): Kind {
     return "platform_notice";
   }
   if (/google/.test(f) && /review/.test(s + b)) return "review_alert";
-  if (/invoice|statement of account|bill|amount due|payment due|receipt/.test(s) || /invoice (no|number|#)/.test(b)) return "invoice";
+  if (/subscription payment|order confirmation|your receipt from|thank you for your (order|purchase)/.test(s)) return "other";
+  if (/invoice|statement of account|\bbill\b|amount due|payment due|past due|overdue/.test(s) || /invoice (no|number|#)/.test(b)) return "invoice";
   return "other";
 }
 
@@ -70,10 +85,15 @@ export function extract(kind: Kind, subject: string, body: string) {
   const text = `${subject}\n${body}`.replace(/\u00a0/g, " ");
   const amt = (re: RegExp) => { const m = first(re, text); return m ? money(m) : null; };
   switch (kind) {
-    case "etransfer_in":
-      return { amountCents: amt(/(?:sent you|received|deposit(?:ed)? of)\s*(?:CA)?\$?\s*([0-9][0-9,]*\.?[0-9]{0,2})/i) ?? amt(/\$\s*([0-9][0-9,]*\.[0-9]{2})/), counterparty: first(/^(?:.*?)([A-Z][A-Za-z.'\- ]{2,60}?) (?:has )?sent you/m, text) ?? first(/from ([A-Z][A-Za-z.'\- ]{2,60}?)(?:\.|,|\n)/, text) ?? null };
-    case "etransfer_out":
-      return { amountCents: amt(/(?:you sent|transfer of|amount:?)\s*(?:CA)?\$?\s*([0-9][0-9,]*\.?[0-9]{0,2})/i) ?? amt(/\$\s*([0-9][0-9,]*\.[0-9]{2})/), counterparty: first(/(?:to|sent to) ([A-Z][A-Za-z.'\- ]{2,60}?)(?:\.|,| has| was|\n)/, text) ?? first(/^([A-Z][A-Za-z.'\- ]{2,60}?) has accepted/m, text) ?? null };
+    case "etransfer_in": {
+      const who = first(/received \$[0-9][0-9,]*\.?[0-9]{0,2} from (.+?)(?: and it has been| and has been|\.|,|\n|$)/i, subject) ?? first(/^(.+?) (?:has )?sent you/im, text) ?? null;
+      return { amountCents: amt(/(?:received|sent you|deposit(?:ed)? of)\s*(?:CA)?\$?\s*([0-9][0-9,]*\.?[0-9]{0,2})/i) ?? amt(/\$\s*([0-9][0-9,]*\.[0-9]{2})/), counterparty: who?.trim() ?? null };
+    }
+    case "etransfer_out": {
+      const who = first(/transfer to (.+?) has been/i, subject) ?? first(/^(?:Interac e-Transfer: )?(.+?) has accepted your transfer/i, subject) ?? first(/(?:sent to|to) (.+?)(?:\.|,| has| was|\n|$)/i, subject) ?? null;
+      const name = who?.trim() ?? null;
+      return { amountCents: amt(/(?:transfer of|your)\s*(?:CA)?\$\s*([0-9][0-9,]*\.?[0-9]{0,2})/i) ?? amt(/\$\s*([0-9][0-9,]*\.[0-9]{2})/), counterparty: name, personal: looksPersonal(name) };
+    }
     case "doordash_payout":
       return { amountCents: amt(/(?:payout|payment|deposit)(?: of| amount| total)?:?\s*(?:CA)?\$\s*([0-9][0-9,]*\.[0-9]{2})/i) ?? amt(/(?:CA)?\$\s*([0-9][0-9,]*\.[0-9]{2})/), counterparty: "DoorDash", failed: /fail|unsuccessful|could not|unable to deposit|update your (?:bank|direct deposit)/i.test(text) };
     case "uber_statement":
@@ -122,6 +142,7 @@ export async function fetchNewMail(opts: { backfillDays?: number; max?: number }
       const fromName = parsed.from?.value?.[0]?.name ?? "";
       const subject = parsed.subject ?? "";
       const text = (parsed.text ?? "").slice(0, 20000) || (parsed.html ? String(parsed.html).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 20000) : "");
+      if (isPayrollMail(`${fromName} <${fromAddr}>`, subject)) continue; // payroll is QuickBooks' business, never stored here
       const kind = classify(`${fromName} <${fromAddr}>`, subject, text);
       const ex = extract(kind, subject, text) as Record<string, unknown> & { amountCents: number | null; counterparty: string | null };
       const locationId = guessLocation(`${subject}\n${text.slice(0, 3000)}`, locs);
