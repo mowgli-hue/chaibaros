@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "@/db";
 import { webhookInbox } from "@/db/schema";
+import { processUberEvents } from "@/lib/uber";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +14,14 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const raw = await req.text();
   const sig = req.headers.get("x-uber-signature") ?? "";
-  const secret = process.env.UBER_WEBHOOK_SECRET;
+  // Uber signs with the webhook Signing Key (dashboard) or, on older setups, the app's client secret: accept either.
+  const secrets = [process.env.UBER_WEBHOOK_SECRET, process.env.UBER_CLIENT_SECRET].filter((x): x is string => Boolean(x));
   let verified = false;
-  if (secret) {
-    const expected = createHmac("sha256", secret).update(raw).digest("hex");
-    verified = sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+  if (secrets.length) {
+    verified = secrets.some((secret) => {
+      const expected = createHmac("sha256", secret).update(raw).digest("hex");
+      return sig.length === expected.length && timingSafeEqual(Buffer.from(sig.toLowerCase()), Buffer.from(expected));
+    });
     if (!verified) return new Response("bad signature", { status: 401 });
   }
   let body: Record<string, unknown> = {};
@@ -29,7 +33,8 @@ export async function POST(req: Request) {
     payload: body,
     verified,
   }).onConflictDoNothing();
-  // Uber expects a fast 200; processing happens in the cron worker.
+  // Uber expects a fast 200; process in the background right away (the cron worker retries anything left).
+  void processUberEvents(10).catch(() => undefined);
   return new Response(null, { status: 200 });
 }
 

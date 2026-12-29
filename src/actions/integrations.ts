@@ -114,3 +114,31 @@ export async function revokeApiClient(formData: FormData) {
   await db.update(apiClients).set({ active: false }).where(eq(apiClients.id, id));
   revalidatePath("/integrations");
 }
+
+// ---------------------------------------------------------------------------
+// Uber Eats Marketplace: map a Uber store to one of our stores; toggle auto-accept.
+// ---------------------------------------------------------------------------
+export async function mapUberStoreAction(formData: FormData) {
+  const viewer = await requireViewer();
+  const locationId = String(formData.get("locationId"));
+  const storeId = String(formData.get("storeId") ?? "");
+  const storeName = String(formData.get("storeName") ?? "");
+  assertManage(viewer, locationId);
+  if (!viewer.isOwner && !viewer.isFranchisor) throw new Error("Owner only");
+  const { mapUberStore, unmapUberStore } = await import("@/lib/uber");
+  if (!storeId) await unmapUberStore(locationId);
+  else await mapUberStore(locationId, storeId, storeName);
+  revalidatePath("/integrations");
+  redirect(`/integrations?location=${locationId}&msg=${encodeURIComponent(storeId ? `Uber Eats store linked to this location.` : "Uber Eats store unlinked.")}`);
+}
+
+export async function setUberAutoAccept(formData: FormData) {
+  const viewer = await requireViewer();
+  const locationId = String(formData.get("locationId"));
+  assertManage(viewer, locationId);
+  const on = formData.get("autoAccept") === "on";
+  const row = await db.query.locationIntegrations.findFirst({ where: (li, { and, eq }) => and(eq(li.locationId, locationId), eq(li.provider, "uber_eats")) });
+  if (row) await db.update(locationIntegrations).set({ config: { ...row.config, autoAccept: on ? "true" : "false" } }).where(eq(locationIntegrations.id, row.id));
+  revalidatePath("/integrations");
+  redirect(`/integrations?location=${locationId}&msg=${encodeURIComponent(on ? "New Uber Eats orders will be accepted automatically." : "Uber Eats orders will wait for a manager to accept.")}`);
+}

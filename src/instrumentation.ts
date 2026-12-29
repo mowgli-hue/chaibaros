@@ -9,7 +9,7 @@ export async function register() {
   if (process.env.DISABLE_INTERNAL_CRON === "1" || !process.env.CRON_SECRET) return;
   const port = process.env.PORT ?? "3000";
   const url = `http://127.0.0.1:${port}/api/cron?secret=${encodeURIComponent(process.env.CRON_SECRET)}`;
-  const everyMs = Number(process.env.INTERNAL_CRON_MINUTES ?? 3) * 60_000;
+  const everyMs = Number(process.env.INTERNAL_CRON_MINUTES ?? 1) * 60_000;
   let running = false;
   const tick = async () => {
     if (running) return;

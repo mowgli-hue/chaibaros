@@ -6,7 +6,10 @@ import { Shell, PageTitle, Badge } from "@/components/shell";
 import { CHANNEL_LABEL } from "@/components/channel";
 import { db } from "@/db";
 import { fmtDateTime } from "@/lib/dates";
-import { connectClover, createApiClient, disconnectIntegration, revokeApiClient, runCloverImportMenu, runCloverSync } from "@/actions/integrations";
+import { connectClover, createApiClient, disconnectIntegration, revokeApiClient, runCloverImportMenu, runCloverSync, mapUberStoreAction, setUberAutoAccept } from "@/actions/integrations";
+import { listUberStores, uberConfigured, uberEnv, type UberStore } from "@/lib/uber";
+import { webhookInbox } from "@/db/schema";
+import { desc, eq } from "drizzle-orm";
 import { env } from "@/lib/env";
 
 export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ location?: string; msg?: string }> }) {
@@ -20,6 +23,16 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const clients = canApi ? await db.query.apiClients.findMany({ where: (c, { eq }) => eq(c.brandId, active.brandId), orderBy: (c, { desc }) => desc(c.createdAt) }) : [];
   const deliveries = canApi ? await db.query.webhookDeliveries.findMany({ orderBy: (w, { desc }) => desc(w.createdAt), limit: 15 }) : [];
   const cfg = (clover?.config ?? {}) as Record<string, string>;
+
+  // Uber Eats Marketplace
+  const uberRow = await db.query.locationIntegrations.findFirst({ where: (l, { and, eq }) => and(eq(l.locationId, active.id), eq(l.provider, "uber_eats")) });
+  const uberCfg = (uberRow?.config ?? {}) as Record<string, string>;
+  let uberStores: UberStore[] = [];
+  let uberError: string | null = null;
+  if (uberConfigured()) {
+    try { uberStores = await listUberStores(); } catch (e) { uberError = e instanceof Error ? e.message : String(e); }
+  }
+  const uberEvents = canApi ? await db.select().from(webhookInbox).where(eq(webhookInbox.provider, "uber_eats")).orderBy(desc(webhookInbox.receivedAt)).limit(8) : [];
 
   return (
     <Shell viewer={viewer} locationId={active.id}>
@@ -58,12 +71,44 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         </div>
 
         <div className="card space-y-3">
-          <h2 className="font-semibold">Delivery apps</h2>
-          <p className="text-sm text-[#6b7280]">Uber Eats, DoorDash and Skip connect two ways: direct Marketplace APIs (partner approval, 6–12 weeks each) or an aggregator bridge (Otter / Deliverect) that posts into <code>POST /api/v1/orders</code> using an API client below with channel set per app. The order model is identical either way.</p>
-          <ul className="text-sm space-y-1">
-            <li><Badge tone="info">planned</Badge> Uber Eats Marketplace API — application filed by the brand once, every store switches on</li>
-            <li><Badge tone="info">planned</Badge> DoorDash Marketplace API</li>
-            <li><Badge tone="info">planned</Badge> SkipTheDishes partner API</li>
+          <div className="flex items-center justify-between"><h2 className="font-semibold">Uber Eats Marketplace</h2>{!uberConfigured() ? <Badge>keys not set</Badge> : uberRow ? <Badge tone="good">linked · {uberEnv().env}</Badge> : <Badge tone="info">{uberEnv().env} · not linked</Badge>}</div>
+          <p className="text-xs text-[#6b7280]">Direct integration: Uber posts each order to <code>/api/webhooks/uber</code>; the system fetches it, files it under Uber Eats for the linked store and accepts it within Uber's window. Sandbox until Uber whitelists production scopes.</p>
+          {!uberConfigured() && <p className="text-sm text-amber-800">Add <code>UBER_CLIENT_ID</code> and <code>UBER_CLIENT_SECRET</code> (and <code>UBER_WEBHOOK_SECRET</code>) in Railway to enable.</p>}
+          {uberError && <p className="text-sm text-red-700">Uber API: {uberError}</p>}
+          {uberConfigured() && !uberError && (
+            <form action={mapUberStoreAction} className="space-y-2">
+              <input type="hidden" name="locationId" value={active.id} />
+              <div>
+                <label className="label">Uber store for {active.name}</label>
+                <select name="storeId" className="input" defaultValue={uberCfg.storeId ?? ""}>
+                  <option value="">— not linked —</option>
+                  {uberStores.map((st) => <option key={st.store_id} value={st.store_id}>{st.name}{st.location?.address ? ` · ${st.location.address}` : ""} ({st.store_id.slice(0, 8)}…)</option>)}
+                  {uberCfg.storeId && !uberStores.some((st) => st.store_id === uberCfg.storeId) && <option value={uberCfg.storeId}>{uberCfg.storeName ?? uberCfg.storeId} (saved)</option>}
+                </select>
+                {uberStores.length === 0 && <p className="text-xs text-[#6b7280] mt-1">No stores visible to the app yet. In sandbox, create one under Test Entities on the Uber developer dashboard; in production, stores appear after provisioning.</p>}
+              </div>
+              <input type="hidden" name="storeName" value="" />
+              <button className="btn-secondary btn-sm">Save link</button>
+            </form>
+          )}
+          {uberRow && (
+            <form action={setUberAutoAccept} className="flex items-center gap-2 text-sm border-t border-[var(--line)] pt-3">
+              <input type="hidden" name="locationId" value={active.id} />
+              <label className="flex items-center gap-2"><input type="checkbox" name="autoAccept" defaultChecked={uberCfg.autoAccept !== "false"} /> Accept new Uber Eats orders automatically</label>
+              <button className="btn-secondary btn-sm ml-auto">Save</button>
+            </form>
+          )}
+          {uberEvents.length > 0 && (
+            <div className="border-t border-[var(--line)] pt-3">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#9ca3af] mb-1">Recent Uber events</div>
+              <ul className="text-xs space-y-1">
+                {uberEvents.map((e) => <li key={e.id} className="flex gap-2"><span className="text-[#6b7280] whitespace-nowrap">{fmtDateTime(e.receivedAt)}</span><span className="font-mono">{e.eventType}</span>{!e.verified && <Badge tone="warn">unverified</Badge>}{e.processedAt ? <Badge tone="good">done</Badge> : e.error ? <Badge tone="bad">{e.error.slice(0, 60)}</Badge> : <Badge tone="info">queued</Badge>}</li>)}
+              </ul>
+            </div>
+          )}
+          <ul className="text-xs text-[#6b7280] space-y-1 border-t border-[var(--line)] pt-3">
+            <li><Badge tone="info">planned</Badge> DoorDash Marketplace API (application pending) — statements by email meanwhile</li>
+            <li><Badge tone="info">planned</Badge> SkipTheDishes — statements by email</li>
           </ul>
         </div>
 
