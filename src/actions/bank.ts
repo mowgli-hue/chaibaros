@@ -39,7 +39,10 @@ export async function uploadStatements(formData: FormData) {
     results.push(`${f.name}: ${r.alreadyImported ? "already imported" : `${r.rowsNew} new, ${r.rowsDuplicate} duplicates`}`);
     await db.insert(auditLog).values({ actorId: viewer.id, entity: "bank_import", entityId: r.importId, action: "import", diff: { file: f.name, rows: r.rowsTotal, new: r.rowsNew } });
   }
-  revalidatePath("/bank");
+  const { syncBankQueries } = await import("@/lib/bank-review");
+  const q = await syncBankQueries([acct.organizationId]);
+  results.push(`${q.questions} payments need your answer — see Actions`);
+  revalidatePath("/bank"); revalidatePath("/actions");
   // Surface result via query string
   redirect(`/bank?account=${accountId}&msg=${encodeURIComponent(results.join(" · "))}`);
 }
@@ -99,4 +102,26 @@ export async function rerunReconcile(formData: FormData) {
   await reconcileAccount(accountId);
   revalidatePath("/bank");
   void and;
+}
+
+/** Owner answers a "what was this payment for?" card on the Actions board. */
+export async function answerBankQuery(formData: FormData) {
+  const viewer = await requireViewer();
+  const { explainPayee, syncBankQueries } = await import("@/lib/bank-review");
+  const { actionItems } = await import("@/db/schema");
+  const id = String(formData.get("id"));
+  const a = await db.query.actionItems.findFirst({ where: (x, { eq }) => eq(x.id, id) });
+  if (!a) return;
+  const organizationId = a.dedupeKey.split(":")[1];
+  assertOrgOwner(viewer, organizationId);
+  const category = String(formData.get("category")) as Parameters<typeof explainPayee>[0]["category"];
+  const note = String(formData.get("note") ?? "").trim() || null;
+  const locationId = String(formData.get("locationId") ?? "") || null;
+  const counterparty = String(formData.get("counterparty") ?? "").trim() || a.counterparty;
+  const txIds = a.sourceMessageIds.filter((s) => s.startsWith("tx:")).map((s) => s.slice(3));
+  await explainPayee({ organizationId, payee: a.counterparty ?? "", counterparty, txIds, category, note, locationId, makeRule: formData.get("makeRule") !== "off" });
+  await db.update(actionItems).set({ status: "done", resolvedAt: new Date(), resolvedBy: viewer.id }).where(eq(actionItems.id, id));
+  await db.insert(auditLog).values({ actorId: viewer.id, entity: "bank_query", entityId: id, action: "answer", diff: { payee: a.counterparty, category, note, locationId } });
+  await syncBankQueries(viewer.organizationIds);
+  revalidatePath("/actions"); revalidatePath("/bank");
 }

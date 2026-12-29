@@ -37,6 +37,7 @@ export async function GET(req: Request) {
       email: process.env.RESEND_API_KEY ? "resend" : "console (magic links in logs)",
       clover: clover.map((c) => ({ location: c.locationId, status: c.status, lastSyncAt: c.lastSyncAt, minutesAgo: c.lastSyncAt ? Math.round((Date.now() - c.lastSyncAt.getTime()) / 60000) : null })),
       gmail: { configured: mailConfigured(), user: process.env.GMAIL_USER ? process.env.GMAIL_USER.replace(/^(..).*(@.*)$/, "$1…$2") : null, messagesStored: mailCount?.n ?? 0, lastStoredAt: lastMail?.at ?? null },
+      agent: { model: process.env.ANTHROPIC_API_KEY ? (process.env.TRIAGE_MODEL ?? "claude-sonnet-5-5") : "not configured (rules only)" },
       uber: {
         configured: uberConfigured(),
         env: uberEnv().env,

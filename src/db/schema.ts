@@ -1820,3 +1820,17 @@ export const actionItems = pgTable(
   (t) => [uniqueIndex("action_items_dedupe").on(t.dedupeKey), index("action_items_status_idx").on(t.status, t.urgency, t.lastSeenAt)],
 );
 export type ActionItem = typeof actionItems.$inferSelect;
+
+/** Model-written situation briefs ("what's going on"), one per scope per generation; latest wins. */
+export const briefs = pgTable(
+  "briefs",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    scope: text("scope").notNull(), // "owner" or a location id
+    text: text("text").notNull(),
+    inputsHash: text("inputs_hash"),
+    model: text("model"),
+    generatedAt: timestamp("generated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("briefs_scope_idx").on(t.scope, t.generatedAt)],
+);

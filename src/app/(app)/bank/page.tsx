@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { bankAccounts, bankImports, bankRules, bankTransactions, organizations } from "@/db/schema";
 import { money } from "@/lib/dates";
 import { CATEGORY_LABEL, INCOME_CATEGORIES, monthlySummary } from "@/lib/bank";
+import { outgoingByPayee } from "@/lib/bank-review";
 import { addRule, createBankAccount, deleteRule, rerunReconcile, updateTransaction, uploadStatements } from "@/actions/bank";
 
 const CATS = Object.keys(CATEGORY_LABEL) as (keyof typeof CATEGORY_LABEL)[];
@@ -27,6 +28,11 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
   const imports = active ? await db.select().from(bankImports).where(eq(bankImports.accountId, active.id)).orderBy(desc(bankImports.createdAt)) : [];
   const rules = await db.select().from(bankRules).where(or(isNull(bankRules.organizationId), eq(bankRules.organizationId, org.id))).orderBy(bankRules.priority);
   const summary = await monthlySummary(org.id, 6);
+  const since = new Date(Date.now() - 120 * 86400e3).toISOString().slice(0, 10);
+  const out = tab === "out" ? await outgoingByPayee(org.id, since) : [];
+  const outTotal = out.reduce((s, r) => s + r.cents, 0);
+  const outUnexplained = out.filter((r) => !r.explained).reduce((s, r) => s + r.cents, 0);
+  const outByCat = Object.entries(out.reduce<Record<string, number>>((m, r) => { m[r.label] = (m[r.label] ?? 0) + r.cents; return m; }, {})).sort((a, b) => a[1] - b[1]);
   const months = [...new Set(summary.map((s) => s.month))].sort().reverse();
   const cell = (m: string, c: string) => summary.find((s) => s.month === m && s.category === c)?.cents ?? 0;
   const locs = viewer.locations.filter((l) => l.organizationId === org.id);
@@ -39,7 +45,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       <PageTitle
         title="Bank & reconciliation"
         subtitle={active ? `${org.name} · ${active.bankName} ${active.nickname}${active.last4 ? ` ···${active.last4}` : ""} · ${tx.length} transactions · ${uncategorized} to categorize · ${unmatched} settlements unmatched` : "Add a bank account, then upload statements (PDF or CSV)."}
-        actions={<div className="flex gap-2 items-center">{accts.length > 1 && <form><select name="account" className="input !w-auto" defaultValue={active?.id} onChange={undefined}>{accts.map((a) => <option key={a.id} value={a.id}>{orgs.find((o) => o.id === a.organizationId)?.name} · {a.nickname}</option>)}</select><button className="btn-secondary btn-sm ml-1">Go</button></form>}{T("transactions", "Transactions")}{T("summary", "Monthly summary")}{T("rules", "Rules")}{T("imports", "Imports")}</div>}
+        actions={<div className="flex gap-2 items-center">{accts.length > 1 && <form><select name="account" className="input !w-auto" defaultValue={active?.id} onChange={undefined}>{accts.map((a) => <option key={a.id} value={a.id}>{orgs.find((o) => o.id === a.organizationId)?.name} · {a.nickname}</option>)}</select><button className="btn-secondary btn-sm ml-1">Go</button></form>}{T("out", "Payments out")}{T("transactions", "Transactions")}{T("summary", "Monthly summary")}{T("rules", "Rules")}{T("imports", "Imports")}</div>}
       />
       {sp.msg && <div className="card !p-3 mb-4 text-sm bg-green-50 border-green-200">{sp.msg}</div>}
 
@@ -72,6 +78,20 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
           {active && <form action={rerunReconcile} className="mt-2"><input type="hidden" name="accountId" value={active.id} /><button className="btn-secondary btn-sm">Re-run rules & matching</button></form>}
         </div>
       </div>
+
+      {tab === "out" && (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="card"><div className="text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">Went out · last 120 days</div><div className="text-[24px] font-semibold mt-1">{money(-outTotal)}</div></div>
+            <div className="card" style={{ borderTop: "3px solid #4338ca" }}><div className="text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">Still unexplained</div><div className="text-[24px] font-semibold mt-1 text-[#4338ca]">{money(-outUnexplained)}</div><div className="text-[12px] text-[#6b7280]">Answer the questions on <a className="underline" href="/actions">Actions</a>; each answer becomes a rule.</div></div>
+            <div className="card"><div className="text-[11px] font-semibold uppercase tracking-wider text-[#9ca3af]">Explained</div><div className="text-[24px] font-semibold mt-1 text-[#15803d]">{outTotal ? Math.round(((outTotal - outUnexplained) / outTotal) * 100) : 0}%</div><div className="text-[12px] text-[#6b7280]">of the money out has a category and a payee</div></div>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+            <div className="card"><h3 className="font-semibold text-[14px] mb-2">By category</h3><table className="table text-[13px]"><tbody>{outByCat.map(([l, c]) => <tr key={l}><td>{l}</td><td className="text-right tabular-nums">{money(-c)}</td><td className="text-right text-[#9ca3af] w-12">{outTotal ? Math.round((c / outTotal) * 100) : 0}%</td></tr>)}</tbody></table></div>
+            <div className="card"><h3 className="font-semibold text-[14px] mb-2">By payee — who got the money</h3><table className="table text-[13px]"><thead><tr><th>Payee</th><th>What it is</th><th className="text-right">Payments</th><th className="text-right">Total</th><th>Last</th><th></th></tr></thead><tbody>{out.slice(0, 80).map((r, i) => <tr key={i} className={r.explained ? "" : "bg-[#eef2ff]"}><td className="font-medium">{r.payee}</td><td>{r.explained ? r.label : <span className="text-[#4338ca] font-medium">needs your answer</span>}</td><td className="text-right tabular-nums">{r.n}</td><td className="text-right tabular-nums">{money(-r.cents)}</td><td className="text-[#6b7280]">{r.last}</td><td>{r.unreviewed > 0 && r.explained && <span className="text-[11px] text-[#9ca3af]">auto</span>}</td></tr>)}</tbody></table></div>
+          </div>
+        </div>
+      )}
 
       {tab === "transactions" && active && (
         <div className="card overflow-x-auto">

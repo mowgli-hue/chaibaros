@@ -28,7 +28,9 @@ function toCents(s: string): number | null {
 /** Normalize many date spellings to YYYY-MM-DD; `year` fills in statements that omit it. */
 export function normDate(s: string, year?: number): string | null {
   s = s.trim();
-  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  let m = s.match(/^(\d{4})(\d{2})(\d{2})$/); // BMO export: 20261228
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
   if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
   m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/); // MM/DD/YYYY (Canadian banks export this way) — assume month first
   if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
@@ -60,8 +62,11 @@ function splitCsvLine(line: string): string[] {
  *  - single signed Amount column
  */
 export function parseCsv(text: string): ParsedRow[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  let lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) return [];
+  // Bank exports often start with a preamble ("Following data is valid as of …"). Start at the header row if there is one.
+  const headerAt = lines.findIndex((l) => { const c = splitCsvLine(l).map((h) => h.toLowerCase()); return c.length >= 3 && c.some((h) => /date/.test(h)) && c.some((h) => /desc|amount|debit|credit|withdraw|deposit|memo|payee/.test(h)); });
+  if (headerAt > 0) lines = lines.slice(headerAt);
   const first = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
   const hasHeader = first.some((h) => /date|desc|amount|debit|credit|withdraw|deposit|balance/.test(h));
   const idx = (names: RegExp) => (hasHeader ? first.findIndex((h) => names.test(h)) : -1);
@@ -70,7 +75,8 @@ export function parseCsv(text: string): ParsedRow[] {
   const iDebit = idx(/debit|withdraw|out/);
   const iCredit = idx(/credit|deposit|in$/);
   const rows = hasHeader ? lines.slice(1) : lines;
-  let iAmount = idx(/^amount|amt|cad\$|^\$|^cad$/);
+  let iAmount = idx(/^amount|amt|cad\$|^\$|^cad$|transaction amount|^amount/);
+  if (iAmount < 0) iAmount = idx(/amount/);
   const iDebit0 = idx(/debit|withdraw|out/);
   const iCredit0 = idx(/credit|deposit|in$/);
   if (hasHeader && iAmount < 0 && iDebit0 < 0 && iCredit0 < 0) {
@@ -101,8 +107,9 @@ export function parseCsv(text: string): ParsedRow[] {
     }
     if (amount == null) continue;
     const balance = iBal >= 0 ? toCents(c[iBal]) : c.length >= 5 && !hasHeader ? toCents(c[4]) : null;
-    const descParts = hasHeader ? first.map((h, i) => (/desc|detail|memo|payee|narr/.test(h) ? c[i] : "")).filter(Boolean) : [c[iDesc] ?? ""];
-    out.push({ date, description: (descParts.join(" ") || c[iDesc] || "").replace(/\s+/g, " ").trim(), amountCents: amount, balanceCents: balance });
+    // Never carry card or account numbers into the description (BMO puts the card in column 1).
+    const descParts = hasHeader ? first.map((h, i) => (/desc|detail|memo|payee|narr/.test(h) && !/card|account|acct/.test(h) ? c[i] : "")).filter(Boolean) : [c[iDesc] ?? ""];
+    out.push({ date, description: (descParts.join(" ") || c[iDesc] || "").replace(/'?\b\d{12,19}\b'?/g, "").replace(/\s+/g, " ").trim(), amountCents: amount, balanceCents: balance });
   }
   return out;
 }
@@ -205,10 +212,31 @@ export async function importRows(accountId: string, fileName: string, format: "c
 type Rule = { pattern: RegExp; category: BankCategory; counterparty: string | null; locationId: string | null; priority: number };
 
 export const DEFAULT_RULES: Array<{ pattern: string; category: BankCategory; counterparty?: string }> = [
-  { pattern: "clover|first data|fiserv|fd merchant|merchant services|mtot dep|bankcard|moneris|global payments", category: "card_settlement", counterparty: "Clover / card processor" },
+  // --- BMO business-banking descriptors ([DS] pre-authorized, [CW] e-Transfer, [PR] card purchase, [CK] cheque, [DM] draft) ---
+  { pattern: "the chai bar fr|chai bar franch", category: "franchise_fees", counterparty: "The Chai Bar (franchisor)" },
+  { pattern: "(online purchase|recurring pymnt).*uber", category: "other_expense", counterparty: "Uber (rides / orders)" },
   { pattern: "uber", category: "aggregator_payout", counterparty: "Uber Eats" },
   { pattern: "doordash", category: "aggregator_payout", counterparty: "DoorDash" },
   { pattern: "skip ?the ?dishes|skipthedishes|just eat", category: "aggregator_payout", counterparty: "SkipTheDishes" },
+  { pattern: "app thru", category: "app_thru_payout", counterparty: "App Thru" },
+  { pattern: "cheque returned|returned item|\\[ns\\]", category: "other_income", counterparty: "Returned cheque (NSF)" },
+  { pattern: "non sufficient funds|nsf fee|\\[dc\\]fee|\\[sc\\]plan fee|clover fees", category: "bank_fees", counterparty: "Bank / processor fees" },
+  { pattern: "city of (surrey|delta|white rock|vancouver)", category: "other_expense", counterparty: "City permits & licences" },
+  { pattern: "realty|property mgmt|lease pmt|strata", category: "rent", counterparty: "Landlord" },
+  { pattern: "\\[ds\\](dp|mrch)\\d+\\s*msp/div|king geor\\w* msp/div|moneris", category: "card_settlement", counterparty: "Moneris (card sales)" },
+  { pattern: "intuit \\d+ pay/pay|\\[ds\\]payroll pay/pay|\\bpay/pay\\b", category: "payroll", counterparty: "Payroll" },
+  { pattern: "etrnsfr (ad )?recvd|e-?transfer.*(recvd|received)|interac.*(recvd|received)", category: "other_income", counterparty: "e-Transfer in" },
+  { pattern: "etrnsfr sent|e-?transfer sent|interac.*sent", category: "uncategorized" },
+  { pattern: "\\[ck\\]no\\.|cheque|check #", category: "uncategorized" },
+  { pattern: "\\[dm\\]draft|bank draft", category: "uncategorized" },
+  { pattern: "b\\.?c\\.? ?hydro|fortis", category: "utilities", counterparty: "BC Hydro / Fortis" },
+  { pattern: "icbc|first insurance|lns/pre", category: "insurance" },
+  { pattern: "canada txd|txd/dim|receiver general|\\bcra\\b", category: "tax_cra", counterparty: "CRA" },
+  { pattern: "esso|petro-?can|chevron|husky|shell |7-eleven", category: "other_expense", counterparty: "Fuel" },
+  { pattern: "home depot|dollarama|canadian tire|staples|ikea|amazon\\.ca|amzn", category: "supplies" },
+  { pattern: "fruiticana|bikaner|manohar|real cdn|real canadian|walmart|costco|superstore|save-on|no frills|t&t|day to day", category: "supplies" },
+  // --- generic ---
+  { pattern: "clover|first data|fiserv|fd merchant|merchant services|mtot dep|bankcard|global payments", category: "card_settlement", counterparty: "Clover / card processor" },
   { pattern: "stripe", category: "app_thru_payout", counterparty: "Stripe (App Thru)" },
   { pattern: "the chai bar fr|chai bar franch|royalty", category: "franchise_fees", counterparty: "The Chai Bar (franchisor)" },
   { pattern: "wagepoint|adp|ceridian|payworks|payroll|\\bpay\\b.*(deposit|dd)|rise people|humi", category: "payroll", counterparty: "Payroll" },
@@ -238,15 +266,33 @@ export function categorize(description: string, amountCents: number, rules: Rule
   for (const r of rules) {
     if (r.pattern.test(description)) {
       let cat = r.category;
+      if (cat === "uncategorized") return { category: "uncategorized", counterparty: r.counterparty ?? payeeFromDescription(description), locationId: r.locationId };
       // Sign sanity: money in can't be an expense category and vice versa.
       const incomeCats: BankCategory[] = ["card_settlement", "aggregator_payout", "app_thru_payout", "cash_deposit", "other_income"];
       if (amountCents > 0 && !incomeCats.includes(cat) && cat !== "transfer") cat = cat === "tax_cra" ? "other_income" : cat === "payroll" || cat === "supplies" || cat === "rent" ? "other_income" : cat;
-      if (amountCents < 0 && incomeCats.includes(cat)) cat = cat === "card_settlement" || cat === "aggregator_payout" ? "bank_fees" : "other_expense";
-      return { category: cat, counterparty: r.counterparty, locationId: r.locationId };
+      let cp = r.counterparty;
+      if (amountCents < 0 && incomeCats.includes(cat)) { if (cat === "card_settlement") { cat = "bank_fees"; cp = "Card processor fees"; } else if (cat === "aggregator_payout") { cat = "bank_fees"; cp = `${cp ?? "Platform"} fees / adjustments`; } else cat = "other_expense"; }
+      return { category: cat, counterparty: cp, locationId: r.locationId };
     }
   }
-  return { category: amountCents > 0 ? "other_income" : "uncategorized", counterparty: null, locationId: null };
+  return { category: amountCents > 0 ? "other_income" : "uncategorized", counterparty: amountCents > 0 ? null : payeeFromDescription(description), locationId: null };
 }
+
+/** Who the money went to, from the bank's one-line description. */
+export function payeeFromDescription(d: string): string | null {
+  const s = d.replace(/\s+/g, " ").trim();
+  let m = s.match(/etrnsfr sent\s+(.+?)(?:\s+[0-9]{6,}[A-Z0-9]{3,})?$/i) ?? s.match(/e-?transfer sent\s+(?:to\s+)?(.+?)(?:\s+[0-9]{6,}[A-Z0-9]{3,})?$/i);
+  if (m) return titleCase(m[1]);
+  m = s.match(/\[ck\]no\.?\s*(\d+)/i) ?? s.match(/cheque\s*#?\s*(\d+)/i);
+  if (m) return `Cheque #${m[1]}`;
+  if (/\[dm\]draft|bank draft/i.test(s)) return "Bank draft";
+  m = s.match(/^\[OP\](?:online purchase|recurring pymnt)\s+\d{1,2}[A-Z]{3}\d{4}\s*(.+?)(?:\s+[A-Z0-9]{6,}\s+[A-Z]{2})?$/i);
+  if (m) return titleCase(m[1].replace(/\s+[A-Z]{2}$/, ""));
+  m = s.match(/^\[(?:PR|DS|CW|RN)\](.+?)(?:\s+#\s*\d+|\s+\d{3,}.*|\s+(?:MSP\/DIV|PAY\/PAY|LNS\/PRE|CHB\/ELE|INS\/ASS|TXD\/DIM).*)?$/i);
+  if (m) return titleCase(m[1]);
+  return null;
+}
+function titleCase(s: string) { return s.trim().toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase()).replace(/\bLtd\b/g, "Ltd").replace(/\bInc\b/g, "Inc"); }
 
 export async function recategorizeAccount(accountId: string, onlyUnreviewed = true) {
   const [acct] = await db.select().from(bankAccounts).where(eq(bankAccounts.id, accountId));

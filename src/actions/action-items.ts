@@ -58,3 +58,28 @@ export async function rebuildActions() {
   await resetTriage();
   redirect("/actions?msg=" + encodeURIComponent("Rebuilding — actions refill over the next few minutes as messages are re-read."));
 }
+
+/** A task typed by a manager or the owner: shows on the board like everything else. */
+export async function addTask(formData: FormData) {
+  const viewer = await owner();
+  const title = String(formData.get("title") ?? "").trim();
+  if (!title) return;
+  const urgency = ["now", "week", "fyi"].includes(String(formData.get("urgency"))) ? String(formData.get("urgency")) : "week";
+  const locationId = String(formData.get("locationId") ?? "") || null;
+  const dueDate = String(formData.get("dueDate") ?? "") || null;
+  const detail = String(formData.get("detail") ?? "").trim() || null;
+  const kind = String(formData.get("kind") ?? "task");
+  const { randomUUID } = await import("node:crypto");
+  await db.insert(actionItems).values({ dedupeKey: `manual:${randomUUID()}`, kind: ["task", "kitchen", "bill", "legal"].includes(kind) ? kind : "task", urgency, title: title.slice(0, 200), detail, dueDate, locationId, suggestedAction: null, resolvedBy: null });
+  revalidatePath("/actions");
+  redirect(`/actions${locationId ? `?location=${locationId}` : ""}`);
+}
+
+export async function regenerateBrief(formData: FormData) {
+  const viewer = await owner();
+  const { situationBrief } = await import("@/lib/brief");
+  const scope = String(formData.get("scope") ?? "owner");
+  const ids = scope === "owner" ? viewer.locations.map((l) => l.id) : [scope];
+  try { await situationBrief(scope, ids, true); } catch { /* shown as stale */ }
+  revalidatePath("/actions");
+}
