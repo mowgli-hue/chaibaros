@@ -6,14 +6,14 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/webhooks/uber — primary webhook URL for the Uber Eats Marketplace app.
- * Uber signs each body with HMAC-SHA256 using the app's client secret (header X-Uber-Signature).
- * Until UBER_CLIENT_SECRET is set in Railway we store events unverified, flagged as such, and never act on them.
+ * Uber signs each body with HMAC-SHA256 using the webhook Signing Key set in the Uber developer dashboard (header X-Uber-Signature).
+ * Until UBER_WEBHOOK_SECRET is set in Railway we store events unverified, flagged as such, and never act on them.
  * Events handled downstream: orders.notification, orders.cancel, store.provisioned / deprovisioned, eats.report.success.
  */
 export async function POST(req: Request) {
   const raw = await req.text();
   const sig = req.headers.get("x-uber-signature") ?? "";
-  const secret = process.env.UBER_CLIENT_SECRET;
+  const secret = process.env.UBER_WEBHOOK_SECRET;
   let verified = false;
   if (secret) {
     const expected = createHmac("sha256", secret).update(raw).digest("hex");
