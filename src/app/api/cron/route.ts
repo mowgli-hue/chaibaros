@@ -10,6 +10,7 @@ import { attributeCampaigns, runAutomations, runCampaign } from "@/lib/campaigns
 import { refreshSegmentCounts } from "@/lib/segments";
 import { fetchNewMail, mailConfigured } from "@/lib/mail-ingest";
 import { processUberEvents } from "@/lib/uber";
+import { triagePending } from "@/lib/triage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -52,5 +53,8 @@ export async function GET(req: Request) {
   if (mailConfigured() && (url.searchParams.get("mail") === "1" || new Date().getMinutes() % 15 === 0)) {
     try { mail = await fetchNewMail(); } catch (e) { mail = { error: e instanceof Error ? e.message : String(e) }; }
   }
-  return json({ ok: true, ms: Date.now() - started, webhooks_retried: webhooks, clover: results, marketing, mail, uber });
+  // Turn new mail into actions (model or rules); small batches every minute so it keeps up.
+  let triage: unknown = null;
+  try { triage = await triagePending(20); } catch (e) { triage = { error: e instanceof Error ? e.message : String(e) }; }
+  return json({ ok: true, ms: Date.now() - started, webhooks_retried: webhooks, clover: results, marketing, mail, uber, triage });
 }

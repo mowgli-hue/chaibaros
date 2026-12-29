@@ -2,6 +2,9 @@ import { signOut } from "@/auth";
 import { env } from "@/lib/env";
 import type { Viewer } from "@/lib/access";
 import { openIssueCount } from "@/lib/issues";
+import { db } from "@/db";
+import { actionItems } from "@/db/schema";
+import { and, eq, sql } from "drizzle-orm";
 import { Sidebar, type NavGroup } from "./sidebar";
 
 const rank = { staff: 1, shift_lead: 2, manager: 3, owner: 4, franchisor: 5 } as const;
@@ -11,7 +14,7 @@ const rank = { staff: 1, shift_lead: 2, manager: 3, owner: 4, franchisor: 5 } as
  * settings; the franchisor adds Brand. Anything a role can't act on is hidden,
  * not greyed out.
  */
-function navFor(best: number, openProblems: number): NavGroup[] {
+function navFor(best: number, openProblems: number, openActionsCount: number): NavGroup[] {
   const can = (min: keyof typeof rank) => best >= rank[min];
   const groups: NavGroup[] = [];
 
@@ -22,6 +25,7 @@ function navFor(best: number, openProblems: number): NavGroup[] {
       ...(can("shift_lead") ? [{ href: "/schedule", label: "Schedule", icon: "schedule" as const }] : []),
       ...(can("manager") ? [{ href: "/staff", label: "Team", icon: "team" as const }] : []),
       ...(can("shift_lead") ? [{ href: "/issues", label: "Problems", icon: "problems" as const, badge: openProblems }] : []),
+      ...(can("manager") ? [{ href: "/actions", label: "Actions", icon: "chat" as const, badge: openActionsCount }] : []),
     ],
   });
 
@@ -45,7 +49,6 @@ function navFor(best: number, openProblems: number): NavGroup[] {
         { href: "/reports", label: "Reports", icon: "reports" },
         ...(can("owner")
           ? [
-              { href: "/inbox", label: "Inbox", icon: "chat" as const },
               { href: "/bank", label: "Bank", icon: "bank" as const, keepLocation: false },
               { href: "/marketing", label: "Marketing", icon: "marketing" as const },
               { href: "/loyalty", label: "Loyalty", icon: "loyalty" as const },
@@ -75,7 +78,8 @@ export async function Shell({ viewer, locationId, children }: { viewer: Viewer; 
     viewer.isOwner ? rank.owner : 0,
     ...viewer.locations.map((l) => rank[l.role]),
   );
-  const groups = navFor(best, openProblems);
+  const urgent = best >= rank.manager ? await db.select({ n: sql<number>`count(*)::int` }).from(actionItems).where(and(eq(actionItems.status, "open"), eq(actionItems.urgency, "now"))) : [{ n: 0 }];
+  const groups = navFor(best, openProblems, urgent[0]?.n ?? 0);
   async function doSignOut() {
     "use server";
     await signOut({ redirectTo: "/login" });

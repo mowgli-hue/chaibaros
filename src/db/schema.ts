@@ -1785,3 +1785,38 @@ export const webhookInbox = pgTable(
   },
   (t) => [uniqueIndex("webhook_inbox_provider_ext").on(t.provider, t.externalId), index("webhook_inbox_unprocessed_idx").on(t.processedAt, t.receivedAt)],
 );
+
+// ===========================================================================
+// PHASE 5b — Actions: what the owner/manager must do, distilled from mail and feeds.
+// One row per real-world item (a bill, a failed payout, a landlord notice), de-duplicated
+// across reminder emails by dedupe_key.
+// ===========================================================================
+export const actionItems = pgTable(
+  "action_items",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    dedupeKey: text("dedupe_key").notNull(),
+    kind: text("kind").notNull(), // bill | payout_failed | money_in | notice | review | complaint | supplier | legal | info
+    urgency: text("urgency").notNull().default("week"), // now | week | fyi
+    status: text("status").notNull().default("open"), // open | done | snoozed | dismissed
+    title: text("title").notNull(),
+    detail: text("detail"),
+    suggestedAction: text("suggested_action"),
+    suggestedReply: text("suggested_reply"),
+    counterparty: text("counterparty"),
+    amountCents: integer("amount_cents"),
+    dueDate: text("due_date"), // YYYY-MM-DD when known
+    locationId: text("location_id").references(() => locations.id, { onDelete: "set null" }),
+    sourceMessageIds: jsonb("source_message_ids").$type<string[]>().notNull().default([]),
+    lastSubject: text("last_subject"),
+    occurrences: integer("occurrences").notNull().default(1),
+    snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: text("resolved_by").references(() => users.id, { onDelete: "set null" }),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("action_items_dedupe").on(t.dedupeKey), index("action_items_status_idx").on(t.status, t.urgency, t.lastSeenAt)],
+);
+export type ActionItem = typeof actionItems.$inferSelect;

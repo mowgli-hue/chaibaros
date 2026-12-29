@@ -16,6 +16,7 @@
     "db:bootstrap": "tsx scripts/bootstrap.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@auth/drizzle-adapter": "^1.11.3",
     "bcryptjs": "^3.0.3",
     "date-fns": "^4.4.0",
