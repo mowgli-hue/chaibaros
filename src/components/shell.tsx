@@ -45,6 +45,7 @@ function navFor(best: number, openProblems: number): NavGroup[] {
         { href: "/reports", label: "Reports", icon: "reports" },
         ...(can("owner")
           ? [
+              { href: "/inbox", label: "Inbox", icon: "chat" as const },
               { href: "/bank", label: "Bank", icon: "bank" as const, keepLocation: false },
               { href: "/marketing", label: "Marketing", icon: "marketing" as const },
               { href: "/loyalty", label: "Loyalty", icon: "loyalty" as const },

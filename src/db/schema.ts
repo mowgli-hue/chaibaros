@@ -1699,3 +1699,89 @@ export const issuesRelations = relations(issues, ({ one }) => ({
 
 export type Issue = typeof issues.$inferSelect;
 export type IssueCategory = (typeof issueCategoryEnum.enumValues)[number];
+
+// ===========================================================================
+// PHASE 5 — Mailbox ingestion (Gmail IMAP): platform statements, e-Transfers,
+// supplier invoices. Raw messages land in inbox_messages; parsed money lands in
+// platform_statements and is matched to stores by name.
+// ===========================================================================
+
+export const inboxKindEnum = pgEnum("inbox_kind", [
+  "uber_statement",
+  "doordash_payout",
+  "skip_statement",
+  "etransfer_in",
+  "etransfer_out",
+  "invoice",
+  "review_alert",
+  "platform_notice",
+  "other",
+]);
+
+export const inboxMessages = pgTable(
+  "inbox_messages",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    mailbox: text("mailbox").notNull(), // the Gmail address
+    uid: integer("uid").notNull(),
+    messageId: text("message_id"),
+    fromAddress: text("from_address"),
+    fromName: text("from_name"),
+    subject: text("subject"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    kind: inboxKindEnum("kind").notNull().default("other"),
+    /** Best-guess store, from names in the subject/body. */
+    locationId: text("location_id").references(() => locations.id, { onDelete: "set null" }),
+    amountCents: integer("amount_cents"),
+    counterparty: text("counterparty"),
+    textBody: text("text_body"),
+    attachments: jsonb("attachments").$type<Array<{ filename: string; contentType: string; size: number }>>().notNull().default([]),
+    parsed: jsonb("parsed").$type<Record<string, unknown>>().notNull().default({}),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("inbox_messages_mailbox_uid").on(t.mailbox, t.uid), index("inbox_messages_kind_idx").on(t.kind, t.receivedAt)],
+);
+
+/** One row per platform settlement period per store: the money side of a delivery channel. */
+export const platformStatements = pgTable(
+  "platform_statements",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    locationId: text("location_id").references(() => locations.id, { onDelete: "set null" }),
+    channel: channelEnum("channel").notNull(),
+    periodStart: text("period_start"), // YYYY-MM-DD
+    periodEnd: text("period_end"),
+    grossCents: integer("gross_cents"),
+    commissionCents: integer("commission_cents"),
+    marketingCents: integer("marketing_cents"),
+    refundsCents: integer("refunds_cents"),
+    otherCents: integer("other_cents"),
+    netCents: integer("net_cents"),
+    ordersCount: integer("orders_count"),
+    status: text("status").notNull().default("reported"), // reported | paid | failed
+    sourceMessageId: text("source_message_id").references(() => inboxMessages.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("platform_statements_loc_idx").on(t.locationId, t.channel, t.periodEnd)],
+);
+
+export type InboxMessage = typeof inboxMessages.$inferSelect;
+export type PlatformStatement = typeof platformStatements.$inferSelect;
+
+/** Raw inbound webhook events from delivery platforms (Uber Eats first). Processed by the cron worker. */
+export const webhookInbox = pgTable(
+  "webhook_inbox",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    provider: text("provider").notNull(), // uber_eats | doordash | skip
+    eventType: text("event_type").notNull(),
+    externalId: text("external_id"),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    verified: boolean("verified").notNull().default(false),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    error: text("error"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("webhook_inbox_provider_ext").on(t.provider, t.externalId), index("webhook_inbox_unprocessed_idx").on(t.processedAt, t.receivedAt)],
+);

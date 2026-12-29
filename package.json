@@ -20,7 +20,9 @@
     "bcryptjs": "^3.0.3",
     "date-fns": "^4.4.0",
     "drizzle-orm": "^0.45.4",
+    "imapflow": "^2.15.2",
     "jsqr": "^1.4.0",
+    "mailparser": "^3.15.16",
     "next": "^16.5.1",
     "next-auth": "^5.0.0-beta.32",
     "postgres": "^4.0.0",
@@ -34,6 +36,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.4",
     "@types/bcryptjs": "^2.4.6",
+    "@types/mailparser": "^3.9.0",
     "@types/node": "^20",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",

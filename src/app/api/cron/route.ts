@@ -8,6 +8,7 @@ import { brands, campaigns } from "@/db/schema";
 import { and, lte } from "drizzle-orm";
 import { attributeCampaigns, runAutomations, runCampaign } from "@/lib/campaigns";
 import { refreshSegmentCounts } from "@/lib/segments";
+import { fetchNewMail, mailConfigured } from "@/lib/mail-ingest";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -42,5 +43,10 @@ export async function GET(req: Request) {
     if (new Date().getMinutes() < 5) await refreshSegmentCounts(b.id); // hourly
     marketing[b.id] = { campaign_messages: sent, automation_messages: auto.sent };
   }
-  return json({ ok: true, ms: Date.now() - started, webhooks_retried: webhooks, clover: results, marketing });
+  // Mailbox: every 15 minutes (the cron fires every 3), or on demand with ?mail=1.
+  let mail: unknown = "not configured";
+  if (mailConfigured() && (url.searchParams.get("mail") === "1" || new Date().getMinutes() % 15 < 3)) {
+    try { mail = await fetchNewMail(); } catch (e) { mail = { error: e instanceof Error ? e.message : String(e) }; }
+  }
+  return json({ ok: true, ms: Date.now() - started, webhooks_retried: webhooks, clover: results, marketing, mail });
 }
