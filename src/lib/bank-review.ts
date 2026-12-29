@@ -81,7 +81,10 @@ export async function syncBankQueries(organizationIds: string[]) {
   // ---- 2. Franchisor debits ↔ franchisor invoices in the mailbox ------------------------------------------
   const franchisor = tx.filter((t) => t.category === "franchise_fees" && !t.matchRef);
   if (franchisor.length) {
-    const invoices = await db.select().from(inboxMessages).where(and(eq(inboxMessages.kind, "invoice"), sql`(${inboxMessages.counterparty} ilike '%chai bar%' or ${inboxMessages.fromAddress} ilike '%chaibar%' or ${inboxMessages.subject} ilike '%chai bar%' or ${inboxMessages.subject} ilike '%royalt%' or ${inboxMessages.subject} ilike '%franchis%')`, sql`${inboxMessages.amountCents} is not null`)).orderBy(desc(inboxMessages.receivedAt));
+    const invoicesRaw = await db.select().from(inboxMessages).where(and(eq(inboxMessages.kind, "invoice"), sql`(${inboxMessages.counterparty} ilike '%chai bar%' or ${inboxMessages.fromAddress} ilike '%chaibar%' or ${inboxMessages.subject} ilike '%chai bar%' or ${inboxMessages.subject} ilike '%royalt%' or ${inboxMessages.subject} ilike '%franchis%')`, sql`${inboxMessages.amountCents} is not null`)).orderBy(desc(inboxMessages.receivedAt));
+    // Reminders repeat the original invoice: keep one row per invoice number (or per amount when no number was parsed).
+    const seenInv = new Set<string>();
+    const invoices = invoicesRaw.filter((i) => { const n = (i.parsed as Record<string, unknown>)?.invoiceNumber; const k = n && !/^reminder$/i.test(String(n)) ? `n:${String(n)}` : `a:${i.amountCents}`; if (seenInv.has(k)) return false; seenInv.add(k); return true; });
     const usedInv = new Set<string>();
     let pulled = 0, invoiced = 0;
     for (const t of franchisor.sort((a, b) => a.date.localeCompare(b.date))) {
@@ -156,7 +159,7 @@ export async function transactionsForAction(sourceIds: string[]) {
 }
 
 // ---- helpers ---------------------------------------------------------------------------------------------------
-function invNo(m: typeof inboxMessages.$inferSelect) { const n = (m.parsed as Record<string, unknown>)?.invoiceNumber; return n ? `#${String(n)}` : m.subject?.slice(0, 30) ?? "invoice"; }
+function invNo(m: typeof inboxMessages.$inferSelect) { const n = (m.parsed as Record<string, unknown>)?.invoiceNumber; return n && !/^reminder$/i.test(String(n)) ? `#${String(n)}` : "invoice (reminder)"; }
 function shiftDay(day: string, n: number) { const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function daysBetween(a: string, b: string) { return Math.round((new Date(b + "T12:00:00Z").getTime() - new Date(a + "T12:00:00Z").getTime()) / 86400000); }
 function escapeRegex(s: string) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"); }

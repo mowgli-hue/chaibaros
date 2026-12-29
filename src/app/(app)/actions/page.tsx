@@ -47,7 +47,7 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
   const now = all.filter((a) => a.urgency === "now");
   const week = all.filter((a) => a.urgency === "week" && a.kind !== "bank_query");
   const bankWeek = all.filter((a) => a.urgency === "week" && a.kind === "bank_query").sort((a, b) => (b.amountCents ?? 0) - (a.amountCents ?? 0));
-  const fyi = all.filter((a) => a.urgency === "fyi" && !["money_in", "info"].includes(a.kind));
+  const fyi = all.filter((a) => a.urgency === "fyi" && !["money_in", "info", "review"].includes(a.kind)); // reviews are answered automatically; they don't need a card each
 
   const briefScope = isOwner ? "owner" : active.id;
   let brief = await latestBrief(briefScope);
